@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Aakash Pugazh | Embedded Systems Developer</title>
-  <meta name="description" content="Aakash Pugazh, embedded systems developer in Chennai. Explore a real-time 3D coastal hardware facility featuring ESP32 firmware, embedded C and developer tools.">
+  <meta name="description" content="Aakash Pugazh, embedded systems developer in Chennai. Explore a coastal trail featuring ESP32 firmware, embedded C and developer tools.">
   <meta name="author" content="Aakash Pugazh">
   <link rel="canonical" href="https://aakashpugazh.me/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Aakash Pugazh | Embedded Systems Developer">
   <meta property="og:url" content="https://aakashpugazh.me/">
   <meta property="og:site_name" content="Aakash Pugazh">
-  <meta property="og:description" content="Explore Aakash Pugazh’s real-time 3D coastal research facility showcasing ESP32 firmware, embedded C and developer tools.">
-  <meta property="og:image" content="https://aakashpugazh.me/circuit-bay.jpg">
+  <meta property="og:description" content="Explore Aakash Pugazh’s playable coastal trail showcasing ESP32 firmware, embedded C and developer tools.">
+  <meta property="og:image" content="https://aakashpugazh.me/headland.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Aakash Pugazh’s interactive 3D coastal research facility and embedded systems portfolio">
+  <meta property="og:image:alt" content="An explorer in an orange suit on a cliff path facing the lighthouse at sunset">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:creator" content="@akash_pugazh">
   <meta name="theme-color" content="#0b0f14">
   <link rel="icon" href="ap.svg">
+  <link rel="preload" as="font" type="font/ttf" href="assets/Newsreader.ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"Person","name":"Aakash Pugazh",
@@ -34,9 +35,10 @@
      "address":{"@type":"PostalAddress","addressLocality":"Chennai","addressCountry":"IN"},
      "knowsAbout":["Embedded C","ESP-IDF","ESP32","Backend API Development","Android Development","Kotlin"]}
   </script>
-  <script defer src="three.min.js"></script>
   <script defer src="hardware.js"></script>
-  <script defer src="world.js"></script>
+  <script defer src="trail.js"></script>
+  <script defer src="frame.js"></script>
+  <script defer src="bench.js"></script>
   <script defer src="portfolio.js"></script>
 </head>
 <body>
@@ -67,151 +69,81 @@
     <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/></symbol>
     <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1.6 7M4 4v6h6"/></symbol>
     <symbol id="jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-7-7v12M5 20h14"/></symbol>
-    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></symbol>
-    <symbol id="sunset" viewBox="0 0 24 24"><path d="M3 17h18M5 13a7 7 0 0 1 14 0M12 3v3M5.6 6.6l2 2M18.4 6.6l-2 2M8 21h8"/></symbol>
-    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11Z"/></symbol>
-    <symbol id="cam" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13.5" height="11" rx="1.5"/><path d="m16 10 5.5-3v10L16 14z"/></symbol>
   </svg>
 
   <main>
-    <canvas id="bay" aria-label="Circuit Bay coastal research facility, real-time 3D portfolio" aria-describedby="help" tabindex="0"></canvas>
-    <div id="help" class="sr">Move with WASD or arrow keys relative to camera. Hold Shift to sprint, Space to jump. Drag on screen to orbit camera, scroll to zoom. Click ground to walk. Press E to inspect a station, M for map, P for projects, or Escape for pause menu.</div>
-
-    <!-- Subtle cinematic vignette -->
-    <div class="vignette" aria-hidden="true"></div>
-
-    <!-- Loading screen -->
-    <div id="loading" aria-live="polite">
-      <div class="load-title">CIRCUIT BAY</div>
-      <div class="load-bar"><i></i></div>
-      <div class="load-sub">INITIALIZING WORLD &amp; SHADERS</div>
-    </div>
-
-    <!-- AAA Game Entry Title Overlay (live 3D world runs behind it) -->
+    <canvas id="bay" tabindex="-1" aria-label="Walk the headland" aria-describedby="help" hidden></canvas>
     <section id="title-screen" aria-label="Welcome">
-      <div class="title-block">
-        <div class="title-meta"><span>13.0827° N</span><span>80.2707° E</span><span>CHENNAI · IN</span></div>
-        <h1 class="game-title">AAKASH PUGAZH</h1>
-        <p class="game-role">Embedded Systems Developer · ESP32 Firmware &amp; Hardware Lab</p>
-        <div class="title-actions">
-          <button id="enter-sim" class="btn-primary">
-            <span>ENTER SIMULATION</span>
-            <svg aria-hidden="true"><use href="#next"/></svg>
-          </button>
-          <button class="btn-ghost" data-show="projects">ARCHIVE &amp; PROJECTS</button>
-          <a class="btn-ghost" href="2026/">2026 DOC</a>
-        </div>
-        <div class="title-hints">
-          <span><kbd>WASD</kbd> Move</span>
-          <span><kbd>SHIFT</kbd> Sprint</span>
-          <span><kbd>DRAG</kbd> Orbit Camera</span>
-          <span><kbd>SCROLL</kbd> Zoom</span>
-          <span><kbd>E</kbd> Inspect</span>
-        </div>
+      <picture>
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/portrait.webp">
+        <img src="assets/headland.webp" fetchpriority="high" alt="">
+      </picture>
+      <div class="credits">
+        <h1>Aakash<br>Pugazh</h1>
+        <p>Embedded systems developer</p>
+        <button id="enter-sim">
+          <svg viewBox="0 0 50 18" aria-hidden="true"><path d="M1 9H47M38 2l10 7-10 7"/></svg>
+          <span>Walk the coast</span>
+        </button>
+        <span id="status" role="status"></span>
       </div>
+      <nav aria-label="Portfolio">
+        <button data-show="projects">Projects</button>
+        <button data-show="about">About</button>
+        <button data-show="mail">Contact</button>
+        <a href="https://github.com/Akash-pugazh" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg aria-hidden="true"><use href="#git"/></svg></a>
+      </nav>
     </section>
-
-    <!-- World-space minimal reticle markers -->
-    <div id="markers"></div>
-
-    <!-- Live In-Game HUD -->
-    <div id="hud-layer" hidden>
-      <!-- Top-left objective telemetry -->
-      <div id="score" class="hud top-left">
-        <button class="hud-panel" data-show="quest" aria-label="Facility objectives and power cells">
-          <span class="stat">
-            <svg class="accent-amber" aria-hidden="true"><use href="#bolt"/></svg>
-            <span class="stat-label">CELLS</span>
-            <span id="collected" class="stat-val">0/6</span>
-          </span>
-          <span class="divider"></span>
-          <span class="stat">
-            <svg class="accent-teal" aria-hidden="true"><use href="#chip"/></svg>
-            <span class="stat-label">SYSTEMS</span>
-            <span id="built" class="stat-val">0/3</span>
-          </span>
-        </button>
-      </div>
-
-      <!-- Top-center AAA compass bearing tape -->
-      <div id="compass" aria-hidden="true">
-        <div class="compass-mask">
-          <div id="compass-strip"></div>
-        </div>
-        <div class="compass-needle"></div>
-        <div id="compass-deg">000°</div>
-      </div>
-
-      <!-- Top-right environment & system controls -->
-      <div class="hud top-right">
-        <button class="hud-btn square" id="tod-btn" aria-label="Cycle time of day" title="Time of Day (T)">
-          <svg><use href="#sunset"/></svg>
-        </button>
-        <button class="hud-btn square" id="sound" aria-label="Ambient audio" aria-pressed="false" title="Toggle Audio">
-          <svg><use href="#mute"/></svg>
-        </button>
-        <button class="hud-btn" data-show="menu" aria-label="Pause Menu" title="Menu (Esc)">
-          <svg><use href="#menu"/></svg>
-          <span class="btn-label">MENU</span>
-        </button>
-      </div>
-
-      <!-- Bottom-left key guide & status -->
-      <div class="hud bottom-left">
-        <div class="key-strip" aria-hidden="true">
-          <span><kbd>WASD</kbd> Move</span>
-          <span><kbd>SHIFT</kbd> Run</span>
-          <span><kbd>SPACE</kbd> Jump</span>
-          <span><kbd>DRAG</kbd> Orbit</span>
-          <span><kbd>M</kbd> Map</span>
-          <span><kbd>P</kbd> Projects</span>
-        </div>
-        <button class="hud-btn mobile-only" data-show="map" aria-label="Facility map">
-          <svg><use href="#map"/></svg><span>MAP</span>
-        </button>
-      </div>
-
-      <!-- Bottom-right tactical radar minimap & quick actions -->
-      <div class="hud bottom-right">
-        <div class="quick-stack">
-          <button class="hud-btn" data-show="projects" aria-label="Projects archive">
-            <svg><use href="#folder"/></svg><span>PROJECTS</span>
-          </button>
-          <button class="hud-btn square" data-show="map" aria-label="Tactical map" title="Map (M)">
-            <svg><use href="#map"/></svg>
-          </button>
-          <a class="hud-btn square" href="https://github.com/Akash-pugazh" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
-            <svg><use href="#git"/></svg>
-          </a>
-        </div>
-        <button id="radar-wrap" data-show="map" aria-label="Facility radar minimap">
-          <canvas id="radar" width="144" height="144"></canvas>
-          <span class="radar-coords" id="coords">00, 00</span>
-        </button>
-      </div>
-
-      <!-- Touch controls -->
-      <button id="jump-key" class="hud-btn square" aria-label="Jump"><svg><use href="#jump"/></svg></button>
-    </div>
-
-    <!-- Context interaction prompt -->
-    <button id="near" hidden></button>
-    <div id="toast" role="status" aria-live="polite"></div>
-    <div id="stick" hidden><i></i></div>
-
+    <button id="sound" aria-label="Ocean sound" aria-pressed="false" title="Ocean sound"><svg aria-hidden="true"><use href="#mute"/></svg></button>
+    <section id="hud-layer" aria-label="On the trail" hidden>
+      <div class="location"><span id="place">The lighthouse</span><span id="distance"></span></div>
+      <nav aria-label="Walk menu">
+        <button data-show="projects">Projects</button>
+        <button data-show="map">Map</button>
+        <button data-show="menu" aria-label="Menu"><svg aria-hidden="true"><use href="#menu"/></svg></button>
+      </nav>
+      <div id="help">WASD to walk · Shift to run · Drag to look · Click to walk</div>
+      <button id="near" hidden></button>
+      <div id="stick" hidden><i></i></div>
+      <button id="jump-key" aria-label="Jump"><svg aria-hidden="true"><use href="#jump"/></svg></button>
+      <div id="toast" role="status"></div>
+    </section>
     <noscript>
       <style>main > :not(noscript){display:none}main{padding:10vh 8vw;background:#0b0f14;color:#eceae4;font-family:sans-serif}main a{color:#4cc9b0;text-decoration:underline}</style>
       <h1>Aakash Pugazh</h1>
       <p>Embedded systems developer in Chennai. I write C firmware for ESP32 devices.</p>
-      <p>Enable JavaScript to explore the 3D facility. <a href="https://github.com/Akash-pugazh">GitHub</a> · <a href="mailto:aakashit13@gmail.com">Email Aakash</a> · <a href="2026/">2026 portfolio</a></p>
+      <p>Enable JavaScript to explore the coastal trail. <a href="https://github.com/Akash-pugazh">GitHub</a> · <a href="mailto:aakashit13@gmail.com">Email Aakash</a> · <a href="2026/">2026 portfolio</a></p>
     </noscript>
   </main>
 
+  <template id="bench-template">
+    <p>Each column drives a ROW pin, from ROW15 on the left to ROW0 on the right. Each line is a common, starting at COM0. Toggle an LED to see its address.</p>
+    <div class="leds" role="group" aria-label="Display RAM"></div>
+    <div class="buttons"><button class="key" id="clear">Clear frame</button><button class="key" id="example">Restore initials</button></div>
+    <label for="payload">I²C payload · pointer + 16 bytes</label>
+    <textarea id="payload" rows="3" spellcheck="false" aria-describedby="feedback"></textarea>
+    <button class="key" id="decode">Decode bytes</button>
+    <p id="feedback" role="status"></p>
+    <details>
+      <summary>How the bytes map to LEDs</summary>
+      <p>The first byte sets the pointer to 00. Each COM line takes two bytes, low byte first. For ROW2 on COM5, set bit 2 of RAM byte 10. That’s 04 in the twelfth byte of the write, counting the pointer.</p>
+    </details>
+    <h3>ESP-IDF export</h3>
+    <div class="config">
+      <label>7-bit address<select id="address"></select></label>
+      <label>Clock<select id="rate"><option value="100">100 kHz</option><option value="400" selected>400 kHz</option></select></label>
+      <label>Brightness <output id="brightness"></output><input type="range" id="level" min="0" max="15" value="12"></label>
+    </div>
+    <p id="timing"></p>
+    <p>Use the driver with ESP-IDF 5.2 or newer. Pass in your existing bus handle. If the module pulls SDA and SCL up to 5 V, use a level shifter before connecting the ESP32.</p>
+    <details><summary>Preview C source</summary><pre id="source" tabindex="0"></pre></details>
+    <div class="buttons"><button class="key primary" id="export">Download .c</button></div>
+  </template>
   <dialog aria-labelledby="heading">
     <div class="dialog-head">
       <button class="hud-btn square" id="back" aria-label="Back" hidden><svg><use href="#next"/></svg></button>
       <div class="dialog-title-wrap">
-        <div class="dialog-kicker" id="kicker">FACILITY TERMINAL</div>
+        <div class="dialog-kicker" id="kicker">Portfolio</div>
         <h2 id="heading"></h2>
       </div>
       <button id="close-dialog" class="hud-btn square" aria-label="Close"><svg><use href="#close"/></svg></button>

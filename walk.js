@@ -1,0 +1,211 @@
+// Input and locomotion share one movement path, including touch and map routes.
+window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
+  const $ = (s) => document.querySelector(s),
+    canvas = $('#bay'),
+    dialog = $('dialog');
+  const player = { x: 0, z: 18, speed: 0, angle: Math.PI, h: 0, v: 0 };
+  const keys = new Set(),
+    stick = $('#stick');
+  let drag,
+    thumb,
+    dx = 0,
+    dz = 0,
+    last = performance.now(),
+    stride = 0,
+    route = [],
+    destination,
+    nearby,
+    toastTimer;
+  function release() {
+    keys.clear();
+    drag = thumb = null;
+    dx = dz = 0;
+    stick.hidden = true;
+    player.speed = 0;
+    cancel();
+  }
+  function cancel() {
+    route = [];
+    destination = null;
+  }
+  function reset() {
+    cancel();
+    release();
+    Object.assign(player, { x: 0, z: 18, angle: Math.PI, h: 0, v: 0 });
+    bay.reset();
+  }
+  function toast(message) {
+    const node = $('#toast');
+    node.textContent = message;
+    node.classList.add('pop');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('pop'), 3300);
+  }
+  function travel(x, z, key) {
+    route = trail.route(player.x, player.z, x, z);
+    destination = route.length ? key : null;
+    if (!route.length) toast('Choose a spot on the trail.');
+    else if (!key) toast('Walking to the selected spot');
+  }
+  function jump() {
+    if (player.h === 0 && !dialog.open) player.v = 4.4;
+  }
+  $('#jump-key').onclick = jump;
+  $('#near').onclick = () => {
+    if (nearby) show(nearby);
+  };
+  window.addEventListener('blur', release);
+  document.addEventListener('visibilitychange', release);
+  window.addEventListener('keydown', (e) => {
+    if (dialog.open || canvas.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === ' ' && e.target.closest('button,a')) return;
+    if (key.startsWith('arrow') || key === ' ') e.preventDefault();
+    if (e.repeat) return;
+    keys.add(key);
+    if (key === ' ') jump();
+    if (key === 'r') bay.reset();
+    if (key === 'e' && nearby) show(nearby);
+    if (key === 'm') show('map');
+    if (key === 'p') show('projects');
+    if (key === 'escape') {
+      e.preventDefault();
+      show('menu');
+    }
+  });
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    bay.zoom(e.deltaY);
+  };
+  canvas.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    const point = { id: e.pointerId, x: e.clientX, y: e.clientY, delta: 0 };
+    if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.48 && !thumb) {
+      thumb = point;
+      stick.hidden = false;
+      stick.style.left = point.x + 'px';
+      stick.style.top = point.y + 'px';
+      stick.firstElementChild.style.transform = 'none';
+    } else if (!drag) drag = point;
+  };
+  canvas.onpointermove = (e) => {
+    if (thumb?.id === e.pointerId) {
+      const x = e.clientX - thumb.x,
+        z = e.clientY - thumb.y;
+      const d = Math.max(48, Math.hypot(x, z));
+      dx = x / d;
+      dz = z / d;
+      stick.firstElementChild.style.transform = `translate(${dx * 36}px,${dz * 36}px)`;
+    } else if (drag?.id === e.pointerId) {
+      const x = e.clientX - drag.x,
+        y = e.clientY - drag.y;
+      drag.delta += Math.hypot(x, y);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (drag.delta > 5) bay.orbit(x, y);
+    }
+  };
+  canvas.onpointerup = (e) => {
+    if (drag?.id === e.pointerId && drag.delta <= 5) {
+      const p = bay.point(e.clientX, e.clientY);
+      if (p) travel(p.x, p.z);
+    }
+  };
+  canvas.onlostpointercapture = (e) => {
+    if (thumb?.id === e.pointerId) {
+      thumb = null;
+      dx = dz = 0;
+      stick.hidden = true;
+    }
+    if (drag?.id === e.pointerId) drag = null;
+  };
+  const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  function step(dt) {
+    const sx = held('d', 'arrowright') - held('a', 'arrowleft') + dx;
+    const sz = held('s', 'arrowdown') - held('w', 'arrowup') + dz;
+    let vx = sx * Math.cos(bay.yaw) + sz * Math.sin(bay.yaw);
+    let vz = sz * Math.cos(bay.yaw) - sx * Math.sin(bay.yaw);
+    if (Math.hypot(vx, vz) > 0.09) cancel();
+    else if (route.length) {
+      vx = route[0].x - player.x;
+      vz = route[0].z - player.z;
+      if (Math.hypot(vx, vz) < 0.055) {
+        route.shift();
+        if (!route.length && destination) {
+          const key = destination;
+          cancel();
+          show(key);
+        }
+        return;
+      }
+    } else vx = vz = 0;
+    const len = Math.hypot(vx, vz);
+    const sprint = keys.has('shift') || Math.hypot(dx, dz) > 0.9;
+    const speed = len ? (sprint ? 4.8 : route.length ? 2.65 : 1.7) : 0;
+    player.speed += (speed - player.speed) * (1 - Math.exp(-dt * 11));
+    if (len) {
+      const turn = Math.atan2(vx, vz) - player.angle;
+      player.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 16));
+      const dist = Math.min(player.speed * dt, len),
+        x = player.x + (vx / len) * dist,
+        z = player.z + (vz / len) * dist;
+      if (trail.walkable(x, z)) {
+        player.x = x;
+        player.z = z;
+      } else if (route.length) {
+        cancel();
+        toast('Path blocked. Choose a closer spot.');
+      } else if (trail.walkable(x, player.z)) player.x = x;
+      else if (trail.walkable(player.x, z)) player.z = z;
+      else player.speed = 0;
+      stride += player.speed * dt;
+      if (stride > (sprint ? 1.38 : 0.82) && !player.h) {
+        footstep(sprint);
+        stride = 0;
+      }
+    }
+    player.v -= dt * 12;
+    player.h = Math.max(0, player.h + player.v * dt);
+    if (!player.h) player.v = 0;
+  }
+  function hud() {
+    const dist = (s) => Math.hypot(s.x - player.x, s.z - player.z);
+    const goal = sites[destination || 'mail'];
+    $('#distance').textContent = Math.round(dist(goal)) + ' m';
+    $('#place').textContent = goal.place;
+    const near = Object.keys(sites).find((k) => dist(sites[k]) < 2.55);
+    if (nearby !== near) {
+      nearby = near;
+      $('#near').hidden = !near;
+      if (near)
+        $('#near').textContent = (matchMedia('(pointer:coarse)').matches ? '' : 'E · ') + sites[near].name;
+    }
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.max(0, Math.min(0.1, (now - last) * 0.001));
+    last = now;
+    if (document.hidden || dialog.open || canvas.hidden) return;
+    const n = Math.ceil(dt / 0.024);
+    for (let i = 0; i < n && !dialog.open; i++) step(dt / n);
+    if (route.length && !drag) bay.follow(player.angle, dt);
+    bay.draw(player, dt);
+    hud();
+  }
+  window.addEventListener('resize', bay.resize);
+  bay.draw(player, 0);
+  hud();
+  requestAnimationFrame(frame);
+  if (matchMedia('(pointer:coarse)').matches) toast('Left thumb to walk · Drag right to look');
+  return {
+    player,
+    release,
+    reset,
+    go(key) {
+      const s = sites[key];
+      travel(s.x, s.z, key);
+    },
+  };
+};
