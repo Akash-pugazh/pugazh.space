@@ -15,7 +15,11 @@ window.makeCoast = function makeCoast(scene, trail, load) {
     varying vec3 world;
     vec3 skyAt(vec3 d){
       vec2 uv = vec2(.647 + atan(d.x,-d.z)/6.283185, .5+asin(clamp(d.y,-1.,1.))/3.141593);
-      vec3 s = texture2D(panorama,uv).rgb;
+      // Crossing atan's wrap must not select the coarsest mip for one column.
+      vec2 dx=dFdx(uv), dy=dFdy(uv);
+      dx.x -= round(dx.x);
+      dy.x -= round(dy.x);
+      vec3 s = textureGrad(panorama,uv,dx,dy).rgb;
       float gold = exp(-4.*abs(d.y));
       return s * mix(vec3(.54,.68,.81),vec3(1.45,1.03,.68),gold) +
         vec3(1.,.56,.23)*pow(max(0.,dot(d,normalize(vec3(-.145,.051,-1.)))),50.)*.47;

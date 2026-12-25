@@ -1,15 +1,23 @@
-Explorer — in-game character and animation credits
+Trail rider — in-game character and animation credits
 
-Character, rig and source motions: Vanguard by Adobe Mixamo
+Original for this game: the rider's clothed body, hat, gloves, boots,
+hair, facial hair, eyes, accessories, surface finish, skinning and mounted
+pose with breathing motion. No mesh or texture from Vanguard is retained.
+
+Head and neck adapted from MakeHuman's CC0 basemesh and adult morphs:
+makehuman/data/3dobjs/base.obj and targets/macrodetails/{african-male-young,
+caucasian-male-young,caucasian-male-old}.target under makehuman/data/.
+Credits: MakeHuman team, Manuel Bastioni, Data Collection AB, Joel Palmius
+and Jonas Hauquier. Assets released under CC0 1.0, September 2020.
+https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data
+https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Skeleton and on-foot motions adapted from Adobe Mixamo (Vanguard),
+via the three.js r160 animation-blending example. The rig is re-bound to
+the new mesh, with a revised standing idle and in-place walk and run.
 https://www.mixamo.com/
-Adapted from the three.js r160 animation-blending example:
-https://github.com/mrdoob/three.js/blob/r160/examples/webgl_animation_skinning_blending.html
 https://github.com/mrdoob/three.js/blob/r160/examples/models/gltf/Soldier.glb
-
-This game's runtime GLB has a custom coastal rescue finish and insignia,
-revised materials, a relaxed standing idle, in-place walk and run cycles,
-normalized skin weights and baked tangents. Unused UV sets, the T-pose
-clip and redundant animation tracks have been removed.
 
 Adobe permits royalty-free use of Mixamo characters and animations in
 video games. These assets are included for use within this game, not for

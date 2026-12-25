@@ -15,12 +15,13 @@
   <meta property="og:image" content="https://aakashpugazh.me/headland.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="An explorer in an orange suit on a cliff path facing the lighthouse at sunset">
+  <meta property="og:image:alt" content="A rider on a coastal trail facing the lighthouse at sunset">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:creator" content="@akash_pugazh">
   <meta name="theme-color" content="#0b0f14">
   <link rel="icon" href="ap.svg">
-  <link rel="preload" as="font" type="font/ttf" href="assets/Newsreader.ttf" crossorigin>
+  <link rel="preload" as="font" type="font/ttf" href="assets/BarlowCondensed-SemiBold.ttf" crossorigin>
+  <link rel="stylesheet" href="challenges.css">
   <link rel="stylesheet" href="style.css">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"Person","name":"Aakash Pugazh",
@@ -39,6 +40,10 @@
   <script defer src="trail.js"></script>
   <script defer src="frame.js"></script>
   <script defer src="bench.js"></script>
+  <script defer src="ride.js"></script>
+  <script defer src="beacon.js"></script>
+  <script defer src="chart.js"></script>
+  <script defer src="challenges.js"></script>
   <script defer src="portfolio.js"></script>
 </head>
 <body>
@@ -69,40 +74,33 @@
     <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/></symbol>
     <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1.6 7M4 4v6h6"/></symbol>
     <symbol id="jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-7-7v12M5 20h14"/></symbol>
+    <symbol id="lens" viewBox="0 0 24 24"><path d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4"/><circle cx="12" cy="12" r="5"/></symbol>
+    <symbol id="horse" viewBox="0 0 24 24"><path d="M5 21c4-2 4-6 3-9l-2 2-3-.4-1-2L7 5l-.5-3 4 2c8 1 10 8 10 17M12 4l2-2 1 3M9 7.5v.2M6 9l3 3M13 8c2 4 1 8-2 11"/></symbol>
   </svg>
 
   <main>
-    <canvas id="bay" tabindex="-1" aria-label="Walk the headland" aria-describedby="help" hidden></canvas>
-    <section id="title-screen" aria-label="Welcome">
-      <picture>
-        <source media="(max-aspect-ratio: 4/5)" srcset="assets/portrait.webp">
-        <img src="assets/headland.webp" fetchpriority="high" alt="">
-      </picture>
-      <div class="credits">
-        <h1>Aakash<br>Pugazh</h1>
-        <p>Embedded systems developer</p>
-        <button id="enter-sim">
-          <svg viewBox="0 0 50 18" aria-hidden="true"><path d="M1 9H47M38 2l10 7-10 7"/></svg>
-          <span>Walk the coast</span>
-        </button>
-        <span id="status" role="status"></span>
-      </div>
+    <picture id="still">
+      <source media="(max-aspect-ratio: 4/5)" srcset="assets/portrait.webp">
+      <img src="assets/headland.webp" fetchpriority="high" alt="">
+    </picture>
+    <canvas id="bay" tabindex="-1" aria-label="Explore the headland" hidden></canvas>
+    <header class="mast">
+      <h1><button data-show="about">Aakash Pugazh</button></h1>
       <nav aria-label="Portfolio">
         <button data-show="projects">Projects</button>
-        <button data-show="about">About</button>
-        <button data-show="mail">Contact</button>
-        <a href="https://github.com/Akash-pugazh" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><svg aria-hidden="true"><use href="#git"/></svg></a>
+        <button data-show="problems">Puzzles</button>
+        <button data-show="map" hidden>Map</button>
+        <button data-show="menu" aria-label="Field guide"><svg aria-hidden="true"><use href="#menu"/></svg></button>
       </nav>
-    </section>
-    <button id="sound" aria-label="Ocean sound" aria-pressed="false" title="Ocean sound"><svg aria-hidden="true"><use href="#mute"/></svg></button>
+    </header>
+    <p id="status" role="status" hidden></p>
     <section id="hud-layer" aria-label="On the trail" hidden>
-      <div class="location"><span id="place">The lighthouse</span><span id="distance"></span></div>
-      <nav aria-label="Walk menu">
-        <button data-show="projects">Projects</button>
-        <button data-show="map">Map</button>
-        <button data-show="menu" aria-label="Menu"><svg aria-hidden="true"><use href="#menu"/></svg></button>
-      </nav>
-      <div id="help">WASD to walk · Shift to run · Drag to look · Click to walk</div>
+      <button id="cancel-route" hidden><span id="place"></span><span id="distance"></span><svg aria-label="Cancel"><use href="#close"/></svg></button>
+      <div class="actions">
+        <button id="ride" aria-keyshortcuts="H"><svg aria-hidden="true"><use href="#horse"/></svg><span>Call horse</span></button>
+        <button id="camera" aria-label="Change camera" aria-keyshortcuts="V" aria-pressed="false"><svg aria-hidden="true"><use href="#lens"/></svg></button>
+        <button id="sound" aria-label="Ocean sound" aria-pressed="false"><svg aria-hidden="true"><use href="#mute"/></svg></button>
+      </div>
       <button id="near" hidden></button>
       <div id="stick" hidden><i></i></div>
       <button id="jump-key" aria-label="Jump"><svg aria-hidden="true"><use href="#jump"/></svg></button>
@@ -115,6 +113,24 @@
       <p>Enable JavaScript to explore the coastal trail. <a href="https://github.com/Akash-pugazh">GitHub</a> · <a href="mailto:aakashit13@gmail.com">Email Aakash</a> · <a href="2026/">2026 portfolio</a></p>
     </noscript>
   </main>
+
+  <template id="beacon-template">
+    <div class="repair">
+      <p>Three RAM bytes changed in transit. Restore the lighthouse with at most three writes before the next refresh. Every test starts from the damaged frame.</p>
+      <div class="compare">
+        <figure><figcaption>Reference</figcaption><canvas width="320" height="160" data-goal role="img"></canvas></figure>
+        <figure><figcaption>Receiver</figcaption><canvas width="320" height="160" data-result role="img"></canvas></figure>
+      </div>
+      <p>Received RAM, 00 to 0F<br><code data-dump></code></p>
+      <label for="patch">Address and data in hex, one pair per line</label>
+      <textarea id="patch" spellcheck="false" rows="3">00 80</textarea>
+      <details><summary>Wiring and write format</summary>
+        <p>COM0 is the top line. ROW15 is on the left, ROW0 on the right. Each line uses two consecutive bytes. Address 2 × COM holds the right eight LEDs, the next address holds the left eight. Within each half the rightmost LED is bit 0. For example, 00 80 lights ROW7 on COM0 and clears ROW0–6.</p>
+      </details>
+      <div class="buttons"><button class="key primary" data-check>Test writes</button><button class="key" data-copy hidden>Replace workbench frame</button></div>
+      <output aria-live="polite"></output>
+    </div>
+  </template>
 
   <template id="bench-template">
     <p>Each column drives a ROW pin, from ROW15 on the left to ROW0 on the right. Each line is a common, starting at COM0. Toggle an LED to see its address.</p>

@@ -24,35 +24,32 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           };
         });
       if (mode === 'asset-failure') await page.route('**/assets/explorer/**', (r) => r.abort());
-      await page.goto(origin);
       if (mode === 'walk')
-        await page.evaluate(() => {
-          // Exercise the actual collision field, including scene-generated rocks and trees.
-          const create = window.makeTrail;
-          window.makeTrail = () => {
-            const start = window.startWalk;
-            window.startWalk = (...args) => {
-              window.bayView = args[0];
-              window.walker = start(...args);
-              return window.walker;
-            };
-            window.field = create();
-            return window.field;
-          };
+        await page.route('**/walk.js', async (route) => {
+          const response = await route.fetch();
+          const body = `${await response.text()}
+          const start = window.startWalk;
+          window.startWalk = (...args) => {
+            [window.bayView, window.field] = args;
+            window.walker = start(...args);
+            return window.walker;
+          };`;
+          await route.fulfill({ response, body });
         });
-      const title = page.locator('#title-screen');
-      assert(
-        (await title.isVisible()) && !(await page.locator('dialog').isVisible()),
-        'Welcome should not disappear without WebGL',
-      );
-      await title.locator('[data-show="projects"]').click();
+      await page.goto(origin);
+      assert.equal(await page.locator('#title-screen, #enter-sim, #help').count(), 0);
+      const nav = page.locator('nav[aria-label="Portfolio"]');
+      await nav.locator('[data-show="projects"]').click();
+      assert.equal(await page.locator('.project-entry').count(), 5);
+      assert.match(await page.locator('.project-entry').first().innerText(), /Open Downloader/i);
       await page.getByText('HT16K33 driver', { exact: false }).first().click();
       assert.match(await page.locator('#inside').innerText(), /I²C/);
       await page.locator('#close-dialog').click();
-      await title.locator('[data-show="mail"]').click();
+      await nav.locator('[data-show="menu"]').click();
+      await page.locator('dialog [data-show="mail"]').click();
       assert.equal(await page.locator('dialog a[href^="mailto:"]').count(), 1);
       await page.keyboard.press('Escape');
-      await title.locator('[data-show="projects"]').click();
+      await nav.locator('[data-show="menu"]').click();
       await page.locator('dialog [data-show="bench"]').click();
       await page.getByRole('button', { name: 'Clear frame' }).click();
       await page.getByRole('button', { name: 'ROW2 COM5', exact: true }).click();
@@ -68,9 +65,40 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
       await page.getByText('Download .c').click();
       assert.equal((await download).suggestedFilename(), 'display_frame.c');
       await page.locator('#close-dialog').click();
-      if (mode !== 'no-webgl') await page.locator('#enter-sim').click();
       if (mode === 'walk') {
-        await page.locator('#hud-layer').waitFor();
+        await page.locator('#bay').waitFor();
+        assert.equal(
+          await page
+            .locator('#ride')
+            .innerText()
+            .then((s) => s.toLowerCase()),
+          'call horse',
+        );
+        for (const shot of ['track', 'vista', 'reverse', 'follow']) {
+          await page.keyboard.press('v');
+          assert.equal(await page.locator('#bay').getAttribute('data-view'), shot);
+          assert.ok(
+            await page.locator('#ride').isVisible(),
+            'touch riders retain horse controls in cinematic shots',
+          );
+        }
+        await page.keyboard.press('h');
+        await page.waitForFunction(() => document.querySelector('#ride').textContent.trim() === 'Mount');
+        await page.locator('#ride').click();
+        assert.ok(await page.evaluate(() => window.walker.player.mounted));
+        await page.keyboard.press('m');
+        await page.locator('.trail-map [data-stop="work"]').click();
+        await page.getByRole('button', { name: 'Ride here' }).click();
+        await page.locator('dialog .problem').waitFor({ timeout: 15000 });
+        assert.ok(
+          await page.evaluate(
+            () => window.walker.player.mounted && Math.abs(window.walker.player.z - 5) < 0.1,
+          ),
+        );
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('h');
+        assert.ok(!(await page.evaluate(() => window.walker.player.mounted)));
+        await page.evaluate(() => window.walker.reset());
         assert.equal(
           await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length),
           0,
@@ -78,7 +106,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         assert.equal(await page.evaluate(() => window.field.obstacles.filter((o) => o.sign).length), 4);
         await page.keyboard.press('m');
         const unreachable = await page.evaluate(() => {
-          const points = document.querySelectorAll('.trail-map g');
+          const points = document.querySelectorAll('.trail-map [data-stop]');
           return Array.from(points)
             .filter((p) => {
               const { e: x, f: z } = p.transform.baseVal[0].matrix;
@@ -86,10 +114,10 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
             })
             .map((p) => p.textContent);
         });
-        assert.equal(await page.locator('.trail-map g').count(), 7);
+        assert.equal(await page.locator('.trail-map [data-stop]').count(), 7);
         assert.deepEqual(unreachable, []);
         await page.keyboard.press('Escape');
-        const start = await page.locator('#distance').innerText();
+        const start = await page.evaluate(() => window.walker.player.z);
         const client = await page.context().newCDPSession(page);
         for (const [type, y] of [
           ['touchStart', 605],
@@ -97,10 +125,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         ]) {
           await client.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x: 72, y }] });
         }
-        await page.waitForFunction(
-          (initial) => document.querySelector('#distance').innerText !== initial,
-          start,
-        );
+        await page.waitForFunction((initial) => window.walker.player.z < initial - 0.3, start);
         await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await page.keyboard.press('p');
         await page.locator('dialog [data-show="esp-ht16k33"]').click();
@@ -108,16 +133,20 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         await page.keyboard.press('Escape');
         await page.keyboard.press('m');
         await page.locator('[data-travel="about"]').click();
-        await page.getByRole('heading', { name: 'Aakash Pugazh', exact: true }).waitFor({ timeout: 15000 });
+        await page
+          .locator('dialog')
+          .getByRole('heading', { name: 'Aakash Pugazh', exact: true })
+          .waitFor({ timeout: 15000 });
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
-        await page.getByRole('heading', { name: 'Paused' }).waitFor({ timeout: 3000 });
+        await page.getByRole('heading', { name: 'Field guide' }).waitFor({ timeout: 3000 });
         // A recenter at the cottage must not jump back to the height of the ridge.
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         const jump = await page.evaluate(() => {
           const player = window.walker.player;
           Object.assign(player, { x: -9, z: -6, speed: 0 });
           const positions = [];
+          const { field, bayView } = window;
           const boom = field.boom;
           field.boom = (...args) => {
             positions.push(args[1]);
@@ -130,7 +159,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           window.walker.reset();
           return Math.abs(positions[1] - positions[0]);
         });
-        assert.ok(jump < 0.1, 'recenter changed height by ' + jump);
+        assert.ok(jump < 0.1, `recenter changed height by ${jump}`);
         await page.keyboard.press('Escape');
         await page.keyboard.down('Shift');
         await page.keyboard.down('w');
@@ -138,15 +167,46 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         await page.keyboard.up('w');
         await page.keyboard.up('Shift');
         await page.keyboard.press('Escape');
-        await page.evaluate(() => {
-          location.hash = 'projects';
-        });
-        await page.getByText('Title screen').click();
-        await title.waitFor({ timeout: 4000 });
+        await page.locator('[data-reset]').click();
+        assert.ok(await page.locator('#bay').isVisible());
       } else {
-        await page.locator('#enter-sim').waitFor({ state: 'hidden' });
-        assert(await title.isVisible());
+        await page.locator('#status').waitFor();
+        assert.ok(await nav.isVisible());
       }
+      await nav.locator('[data-show="problems"]').click();
+      await page.locator('dialog [data-show="beacon"]').click();
+      await page.locator('[data-check]').click();
+      assert.match(await page.locator('.repair output').innerText(), /XOR/);
+      await page.locator('#patch').fill('0B 03\n04 A4\n09 03');
+      await page.locator('[data-check]').click();
+      await page.locator('[data-copy]').click();
+      assert.equal(await page.evaluate(() => window.displayFrame[4]), 0x03c0);
+      await page.keyboard.press('Escape');
+      for (const key of ['buffer', 'agents', 'delivery']) {
+        await nav.locator('[data-show="problems"]').click();
+        await page.locator(`dialog [data-show="${key}"]`).click();
+        await page.locator('.problem').waitFor();
+        await page.locator('.problem [type="submit"]').click();
+        assert.match(await page.locator('.verdict').innerText(), /Test failed/i);
+        await page.locator('.problem summary').click();
+        await page.locator('.problem [data-apply]').click();
+        await page.locator('.problem [type="submit"]').click();
+        assert.match(await page.locator('.verdict').innerText(), /Solved/i);
+        assert.ok(
+          await page.evaluate(
+            () =>
+              document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth,
+          ),
+        );
+        await page.keyboard.press('Escape');
+      }
+      assert.deepEqual(
+        await page.evaluate(() => JSON.parse(localStorage.getItem('headland-solved-v1')).sort()),
+        ['agents', 'beacon', 'buffer', 'delivery'],
+      );
+      await page.reload();
+      await page.locator('nav [data-show="problems"]').click();
+      assert.equal(await page.locator('dialog [href="#done"]').count(), 4);
       assert.deepEqual(errors, []);
       console.log(mode, 'OK');
       await page.close();

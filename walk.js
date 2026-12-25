@@ -1,9 +1,12 @@
 // Input and locomotion share one movement path, including touch and map routes.
-window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
+window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle) {
   const $ = (s) => document.querySelector(s),
     canvas = $('#bay'),
     dialog = $('dialog');
   const player = { x: 0, z: 18, speed: 0, angle: Math.PI, h: 0, v: 0 };
+  const ride = window.makeRide(player, trail);
+  player.horse = ride.horse;
+  $('#ride').hidden = !bay.hasHorse;
   const keys = new Set(),
     stick = $('#stick');
   let drag,
@@ -14,6 +17,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     stride = 0,
     route = [],
     destination,
+    pin,
     nearby,
     toastTimer;
   function release() {
@@ -26,12 +30,13 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
   }
   function cancel() {
     route = [];
-    destination = null;
+    destination = pin = null;
   }
   function reset() {
     cancel();
     release();
     Object.assign(player, { x: 0, z: 18, angle: Math.PI, h: 0, v: 0 });
+    ride.reset();
     bay.reset(player);
   }
   function toast(message) {
@@ -45,11 +50,25 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     route = trail.route(player.x, player.z, x, z);
     destination = route.length ? key : null;
     if (!route.length) toast('Choose a spot on the trail.');
-    else if (!key) toast('Walking to the selected spot');
+    pin = route.length ? { x, z } : null;
+  }
+  function horseAction() {
+    if (!bay.hasHorse || ride.action === 'Approaching') return;
+    const action = ride.interact();
+    if (action === 'called') whistle();
+    if (action === 'blocked') toast('Move onto open ground.');
+    if (action === 'mounted' || action === 'dismounted') {
+      cancel();
+      bay.follow(player.angle, 1);
+    }
+    hud();
   }
   function jump() {
-    if (player.h === 0 && !dialog.open) player.v = 4.4;
+    if (!player.mounted && player.h === 0 && !dialog.open) player.v = 4.4;
   }
+  $('#ride').onclick = horseAction;
+  $('#camera').onclick = bay.cycle;
+  $('#cancel-route').onclick = cancel;
   $('#jump-key').onclick = jump;
   $('#near').onclick = () => {
     if (nearby) show(nearby);
@@ -64,6 +83,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     if (e.repeat) return;
     keys.add(key);
     if (key === ' ') jump();
+    if (key === 'h') horseAction();
+    if (key === 'v') bay.cycle();
     if (key === 'r') bay.reset(player);
     if (key === 'e' && nearby) show(nearby);
     if (key === 'm') show('map');
@@ -152,10 +173,10 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
       vz = route[0].z - player.z;
       if (Math.hypot(vx, vz) < 0.001) {
         route.shift();
-        if (!route.length && destination) {
+        if (!route.length) {
           const key = destination;
           cancel();
-          show(key);
+          if (key) show(key);
         }
         return;
       }
@@ -163,7 +184,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     const len = Math.hypot(vx, vz);
     const sprint = keys.has('shift') || Math.hypot(dx, dz) > 0.9;
     let speed = 0;
-    if (len && sprint) speed = 4.8;
+    if (len && player.mounted) speed = sprint ? 8.2 : route.length ? 6.6 : 4.4;
+    else if (len && sprint) speed = 4.8;
     else if (len) speed = route.length ? 2.65 : 1.7;
     player.speed += (speed - player.speed) * (1 - Math.exp(-dt * 11));
     if (len) {
@@ -181,7 +203,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
       } else slide(x, z);
       stride += player.speed * dt;
       if (stride > (sprint ? 1.38 : 0.82) && !player.h) {
-        footstep(sprint);
+        footstep(sprint, player.mounted);
         stride = 0;
       }
     }
@@ -191,15 +213,21 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
   }
   function hud() {
     const dist = (s) => Math.hypot(s.x - player.x, s.z - player.z);
-    const goal = sites[destination || 'mail'];
-    $('#distance').textContent = `${Math.round(dist(goal))} m`;
-    $('#place').textContent = goal.place;
+    const action = ride.action;
+    const label = $('#ride span');
+    if (label.textContent !== action) label.textContent = action;
+    $('#ride').disabled = action === 'Approaching';
+    $('#jump-key').hidden = player.mounted;
+    $('#cancel-route').hidden = !pin;
+    if (pin) {
+      $('#distance').textContent = Math.ceil(dist(pin)) + ' m';
+      $('#place').textContent = sites[destination]?.place || 'Waypoint';
+    }
     const near = Object.keys(sites).find((k) => dist(sites[k]) < 2.55);
     if (nearby !== near) {
       nearby = near;
       $('#near').hidden = !near;
-      if (near)
-        $('#near').textContent = (matchMedia('(pointer:coarse)').matches ? '' : 'E · ') + sites[near].name;
+      if (near) $('#near').textContent = sites[near].name;
     }
   }
   function frame(now) {
@@ -208,7 +236,10 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     last = now;
     if (document.hidden || dialog.open || canvas.hidden) return;
     const n = Math.ceil(dt / 0.024);
-    for (let i = 0; i < n && !dialog.open; i++) step(dt / n);
+    for (let i = 0; i < n && !dialog.open; i++) {
+      step(dt / n);
+      ride.step(dt / n);
+    }
     if (route.length && !drag) bay.follow(player.angle, dt);
     bay.draw(player, dt);
     hud();
@@ -217,11 +248,13 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
   bay.draw(player, 0);
   hud();
   requestAnimationFrame(frame);
-  if (matchMedia('(pointer:coarse)').matches) toast('Left thumb to walk · Drag right to look');
+  canvas.dataset.view = 'follow';
   return {
     player,
     release,
     reset,
+    travel,
+    trail,
     go(key) {
       const s = sites[key];
       travel(s.x, s.z, key);

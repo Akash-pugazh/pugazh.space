@@ -6,21 +6,37 @@
   const canvas = $('#bay'),
     dialog = $('dialog'),
     inside = $('#inside');
-  const titleScreen = $('#title-screen'),
-    hudLayer = $('#hud-layer');
+  const hudLayer = $('#hud-layer');
   const kickerEl = $('#kicker');
   const github = 'https://github.com/Akash-pugazh';
   const sites = {
     about: { name: 'About Aakash', place: 'South ridge', icon: 'person', x: -2, z: 14, side: -1 },
-    work: { name: 'Engineering experience', place: 'The overlook', icon: 'radio', x: -4, z: 5, side: 1 },
+    work: {
+      name: 'UART buffer',
+      problem: 'buffer',
+      place: 'The overlook',
+      icon: 'radio',
+      x: -4,
+      z: 5,
+      side: 1,
+    },
     lab: { name: 'Hardware lab', place: 'Keeper’s cottage', icon: 'chip', x: -9, z: -6 },
-    sound: { name: 'Music players', place: 'West meadow', icon: 'note', x: 3, z: -13, side: -1 },
-    tools: { name: 'Browser tools', place: 'The saddle', icon: 'globe', x: 5, z: -21, side: 1 },
-    swarm: { name: 'Claude Swarm', place: 'Radio house', icon: 'swarm', x: 13, z: -25 },
+    sound: { name: 'sfy-cli', place: 'West meadow', icon: 'note', x: 3, z: -13, side: -1 },
+    tools: {
+      name: 'Reliable delivery',
+      problem: 'delivery',
+      place: 'The saddle',
+      icon: 'globe',
+      x: 5,
+      z: -21,
+      side: 1,
+    },
+    swarm: { name: 'Agent dispatch', problem: 'agents', place: 'Radio house', icon: 'swarm', x: 13, z: -25 },
     mail: { name: 'Contact Aakash', place: 'Lighthouse', icon: 'mail', x: 7, z: -41 },
   };
   let walk,
-    loading = false;
+    failed = false;
+  const mapButton = $('.mast [data-show="map"]');
   function script(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement('script');
@@ -30,26 +46,24 @@
       document.head.append(el);
     });
   }
-  const enter = $('#enter-sim');
   function unavailable() {
-    canvas.hidden = hudLayer.hidden = enter.hidden = true;
-    titleScreen.hidden = false;
-    $('#status').textContent = 'The 3D walk is unavailable. You can still browse all projects here.';
+    failed = true;
+    canvas.hidden = hudLayer.hidden = mapButton.hidden = true;
+    $('#still').hidden = $('#status').hidden = false;
+    $('#status').textContent = '3D is unavailable. Projects and puzzles are still open.';
     walk?.release();
+    walk = null;
   }
-  if (!window.WebGL2RenderingContext || !document.createElement('canvas').getContext('webgl2')) unavailable();
   canvas.addEventListener('webglcontextlost', unavailable);
-  enter.onclick = async () => {
-    if (loading) return;
-    loading = true;
-    enter.disabled = true;
-    enter.querySelector('span').textContent = 'Loading the coast…';
+  async function enter() {
+    if (!window.WebGL2RenderingContext || !document.createElement('canvas').getContext('webgl2'))
+      return unavailable();
     const timeout = setTimeout(unavailable, 30000);
     try {
-      await script('three.min.js');
-      await Promise.all(
-        [
-          'assets/vendor/GLTFLoader.min.js',
+      await Promise.all([
+        script('three.min.js').then(() => script('assets/vendor/GLTFLoader.min.js')),
+        script('horse.js').catch(() => {}),
+        ...[
           'coast.js',
           'character.js',
           'field.js',
@@ -58,21 +72,21 @@
           'world.js',
           'walk.js',
         ].map(script),
-      );
+      ]);
       const trail = window.makeTrail(),
         bay = await window.makeBay(canvas, trail, quiet, sites);
-      if (enter.hidden) return;
-      walk = window.startWalk(bay, trail, sites, show, footstep);
-      canvas.hidden = hudLayer.hidden = false;
-      titleScreen.hidden = true;
-      if (!dialog.open) canvas.focus({ preventScroll: true });
+      if (failed) return;
+      walk = window.startWalk(bay, trail, sites, show, footstep, whistle);
+      canvas.hidden = hudLayer.hidden = mapButton.hidden = false;
+      $('#still').hidden = true;
+      if (!dialog.open && document.activeElement === document.body) canvas.focus({ preventScroll: true });
     } catch (error) {
       console.error('Walk unavailable', error);
       unavailable();
     } finally {
       clearTimeout(timeout);
     }
-  };
+  }
   // Procedural Web Audio (subtle ocean surf ambience + UI cues + footsteps)
   let audio = null,
     ambientGain = null,
@@ -136,13 +150,33 @@
     osc.start(t);
     osc.stop(t + d + 0.02);
   }
-  function footstep(sprint) {
+  function whistle() {
+    // The explicit call gesture makes a whistle even if the ambient surf is off.
+    initAudio();
+    if (!audio) return;
+    audio.resume();
+    const t = audio.currentTime,
+      gain = audio.createGain(),
+      osc = audio.createOscillator();
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(2040, t + 0.17);
+    osc.frequency.exponentialRampToValueAtTime(1540, t + 0.39);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.055, t + 0.054);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.43);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + 0.45);
+  }
+  function footstep(sprint, mounted) {
     if (!enabled || !audio) return;
     const t = audio.currentTime;
     const osc = audio.createOscillator(),
       gain = audio.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(sprint ? 115 : 88, t);
+    if (mounted) tone(148, 0.042, 0.086);
+    const stepPitch = sprint ? 115 : 88;
+    osc.frequency.setValueAtTime(mounted ? 180 : stepPitch, t);
     osc.frequency.exponentialRampToValueAtTime(42, t + 0.06);
     gain.gain.setValueAtTime(sprint ? 0.05 : 0.032, t);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
@@ -153,45 +187,87 @@
   $('#sound').onclick = () => setAudio(!enabled);
 
   const projects = {
-    'claude-swarm': [
-      'Claude Swarm',
-      'Claude Code · tmux · Shell',
-      'When several Claude Code agents work on the same task, I want to see what each one is doing. This plugin assigns roles and opens the sessions side by side in tmux. I can step into any pane.',
-      'swarm',
-    ],
-    'sfy-cli': [
-      'sfy-cli',
-      'Python · Textual · Spotify',
-      'A keyboard-driven Spotify client for the terminal. I built search, queue management, playback controls and device switching, with album covers rendered as ASCII art.',
-      'sound',
+    'open-downloader': [
+      'Open Downloader',
+      'Python · Windows · FFmpeg',
+      'The queue lives on your PC. You can inspect available formats, save a job for later and resume it from the browser. The local server runs on the Python standard library and hands media processing to yt-dlp and FFmpeg.',
+      'tools',
+      null,
+      'A local job queue for video and audio',
+      'Dec 2026',
+      '<path d="M6 8h32v8H6zM6 24h32v8H6zM6 40h32v8H6zM44 12h8v32h-8m8-16h24m-7-7 7 7-7 7M84 16v24h21V16zM89 32h11"/>',
     ],
     'esp-ht16k33': [
       'HT16K33 driver',
       'C · ESP-IDF · I²C',
-      'Wiring differs from board to board. I moved the segment layout into a table of ROW and COM pairs, so changing displays doesn’t mean patching the driver. One flush writes all 128 LEDs in a single 17-byte transfer.',
+      'Displays wired to the same controller can have different segment layouts. I put the ROW and COM pairs in a table so a new board needs a new mapping rather than a driver patch. One 17-byte transfer updates all 128 LEDs.',
       'lab',
       'matrix',
-    ],
-    'mt-mp3': [
-      'mt-mp3',
-      'React · Capacitor · Express',
-      'The player can start a track before the whole file arrives. I used React and Express for playback and the queue, then connected Android’s media controls through Capacitor.',
-      'sound',
+      '128 LEDs in one I²C transfer',
+      'Nov 2026',
+      [0, 0x399c, 0x4422, 0x7dc2, 0x451c, 0x4500, 0x4500, 0]
+        .map((word, j) =>
+          Array.from(
+            { length: 16 },
+            (_, i) =>
+              `<circle cx="${11 + i * 6}" cy="${7 + j * 6}" r="1.6" stroke="none" fill="currentColor" opacity="${word & (1 << (15 - i)) ? 1 : 0.27}"/>`,
+          ).join(''),
+        )
+        .join(''),
     ],
     gg_flash_mgr: [
       'GG Flash Manager',
       'C · ESP32 · LittleFS',
-      'What happens when a device keeps logging while the phone is offline? GG Flash Manager appends timestamped records to external SPI flash. The app can read them back in chunks, and the device can reclaim space from old entries.',
+      'What happens when the phone goes offline but the ESP32 keeps sampling? The logger appends timestamped records to external SPI flash. The phone reads them back in chunks, and the logger reclaims space from old entries.',
       'lab',
       'flash',
+      'A circular log for disconnected devices',
+      'Jan 2026',
+      '<path d="M9 14h90v28H9zM19 14v28m10 0V14m10 0v28m10 0V14m10 0v28m10 0V14m10 0v28m10 0V14M14 10V5h80v5m-4-4 4 4 4-4"/><path fill="currentColor" d="M31 17h6v22h-6zM41 17h6v22h-6zM51 17h6v22h-6z"/>',
     ],
-    'open-with-custom-url-firefox': [
-      'Open With Custom URL',
-      'Firefox · WebExtensions',
-      'A context-menu extension that opens a link with a URL prefix you choose. The popup validates the base URL and remembers the setting locally.',
-      'tools',
+    'claude-swarm': [
+      'Claude Swarm',
+      'Shell · tmux · Claude Code',
+      'I wanted to see what each agent was doing without switching windows. The plugin opens a team in tmux, assigns roles from a plan or a template and lets me step into any session to check its work.',
+      'swarm',
+      null,
+      'Agent teams in inspectable tmux panes',
+      'Mar 2026',
+      '<path d="M45 4h20v12H45zM55 16v10M16 36V26h78v10M55 26v10M6 36h20v14H6zM45 36h20v14H45zM84 36h20v14H84zM11 40l3 3-3 3m39-6 3 3-3 3m39-6 3 3-3 3"/>',
+    ],
+    'sfy-cli': [
+      'sfy-cli',
+      'Python · Textual · Spotify',
+      'A Spotify remote for the terminal. You can switch playback devices, search the library and edit the queue with the keyboard. Album covers become grids of ASCII characters.',
+      'sound',
+      null,
+      'Playback controls and ASCII album art',
+      'Mar 2026',
+      '<path d="M7 6h96v44H7zM7 15h96M12 10h2m4 0h2M16 24l5 5-5 5m9 0h8M43 28v9m6-14v19m6-15v11m6-16v20m6-13v6m6-11v16m6-18v21m6-17v12m6-9v6"/>',
     ],
   };
+  const problems = {
+    buffer: ['work', 'A serial receiver with a hard memory limit'],
+    beacon: ['lab', 'Restore a 16 × 8 beacon in three RAM writes'],
+    delivery: ['tools', 'Handle retries and crashes without duplicate work'],
+    agents: ['swarm', 'Schedule a team under a deadline and a budget'],
+  };
+  function problemName(id) {
+    return id === 'beacon' ? 'Beacon repair' : sites[problems[id][0]].name;
+  }
+  const progressKey = 'headland-solved-v1';
+  const solved = new Set();
+  sites.lab.station = 'beacon';
+  for (const site of Object.values(sites)) {
+    site.station ??= site.problem;
+    site.solved = () => solved.has(site.station);
+  }
+  try {
+    for (const id of JSON.parse(localStorage.getItem(progressKey) || '[]'))
+      if (Object.hasOwn(problems, id)) solved.add(id);
+  } catch {
+    /* In-memory progress still works in private browsing. */
+  }
   const historyStack = [];
   let cleanup = null,
     current = null,
@@ -202,64 +278,71 @@
     `<a class="row" href="${url}" target="_blank" rel="noopener noreferrer">${icon(ico)}<span>${text}</span>${icon('out', 'right')}</a>`;
   function list(site) {
     return Object.entries(projects)
-      .filter(([, v]) => !site || v[3] === site)
-      .map(([id, [name, desc, , key]]) => row(name, desc, sites[key].icon, 'show', id))
+      .map(([id, [name, , , key, , , date, sketch]], i) =>
+        site && key !== site
+          ? ''
+          : `<button class="project-entry" data-show="${id}">
+        <b>0${i + 1}</b><span>${name}<small>${projects[id][5]}</small></span>
+        <svg viewBox="0 0 110 56" aria-hidden="true">${sketch}</svg><time>${date}</time></button>`,
+      )
       .join('');
   }
   const nav = (key) => row(sites[key].name, sites[key].place, sites[key].icon, 'show', key);
   const bench = () =>
     row('Build a display frame', '16 × 8 editor, I²C bytes and ESP-IDF code', 'chip', 'show', 'bench');
-  function map() {
-    const { x, z } = walk.player;
-    const path = Object.values(sites)
-      .map((s) => `${s.x},${s.z}`)
-      .join(' ');
-    const points = Object.values(sites)
-      .map(
-        (s, i) =>
-          `<g transform="translate(${s.x} ${s.z})"><circle r="2.3" fill="#efce97"/><text y="1" font-size="3.1" fill="#181c16" text-anchor="middle">${i + 1}</text></g>`,
-      )
-      .join('');
-    const chart = `<svg class="trail-map" aria-hidden="true" viewBox="-35 -55 72 83" stroke="none">
-      <path fill="#374238" d="M-7 27L-11 19 -8 9 -13 0 -20 -12 -14 -19 -2 -23 0 -28 -3 -37 0 -48 6 -53 15 -50 20 -42 22 -30 30 -20 26 0 30 17 22 27Z"/>
-      <polyline points="${path}" fill="none" stroke="#cbbb94" stroke-dasharray=".8 1" stroke-width=".4"/>
-      ${points}<circle cx="${x}" cy="${z}" r="1.7" fill="white" stroke="#27261f" stroke-width=".65"/>
-    </svg>`;
-    return (
-      `${chart}<p>The white dot marks your position. Pick a stop to walk there, or use WASD to take over.</p>` +
-      Object.entries(sites)
-        .map(([key, s], i) => row(`${i + 1}. ${s.place}`, s.name, s.icon, 'travel', key))
-        .join('')
-    );
-  }
   function panel(key) {
+    const id = sites[key]?.problem || (Object.hasOwn(problems, key) ? key : null);
+    if (id) {
+      const site = problems[id][0],
+        { place } = sites[site],
+        name = problemName(id);
+      let related = list(site);
+      if (site === 'lab') related = bench();
+      if (site === 'work') related = row('Firmware experience', '', 'radio', 'show', 'experience');
+      return [place, name, `<div id="challenge" data-problem="${id}"></div>${related}`];
+    }
+    if (key === 'sound') return panel('sfy-cli');
     if (projects[key]) {
       const [name, tech, text, site, type] = projects[key];
       return [
         'PROJECT',
         name,
-        `<p><strong>${tech}</strong></p>${type ? '<div class="preview"></div>' : ''}<p>${text}</p>${type === 'matrix' ? bench() : ''}${link('View source on GitHub', `${github}/${key}`, 'git')}${nav(site)}`,
+        `<p><strong>${tech}</strong></p>${type ? '<div class="preview"></div>' : ''}<p>${text}</p>${type === 'matrix' ? bench() : ''}${link('View source on GitHub', `${github}/${key}`, 'git')}${site === 'sound' ? '' : nav(site)}`,
       ];
     }
     switch (key) {
       case 'projects':
         return [
-          'AAKASH PUGAZH',
+          'Aakash Pugazh / Selected work',
           'Projects',
-          list('lab') +
-            bench() +
-            list('swarm') +
-            list('sound') +
-            list('tools') +
+          '<div class="register">' +
+            list() +
+            '</div>' +
             link('All repositories', `${github}?tab=repositories`, 'git'),
+        ];
+      case 'problems':
+        return [
+          'Field problems',
+          'Engineering puzzles',
+          Object.entries(problems)
+            .map(([id, [key, desc]]) =>
+              row(
+                problemName(id),
+                `${sites[key].place} / ${desc}`,
+                solved.has(id) ? 'done' : sites[key].icon,
+                'show',
+                id,
+              ),
+            )
+            .join('') + bench(),
         ];
       case 'about':
         return [
           'CHENNAI, INDIA',
           'Aakash Pugazh',
-          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in DaVinci Resolve and Premiere Pro.</p>${nav('work')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
+          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in DaVinci Resolve and Premiere Pro.</p>${row('Firmware experience', '', 'radio', 'show', 'experience')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
         ];
-      case 'work':
+      case 'experience':
         return [
           'EXPERIENCE',
           'Firmware & hardware',
@@ -269,7 +352,14 @@
         return [
           'KEEPER’S COTTAGE',
           'Hardware lab',
-          bench() +
+          row(
+            'Beacon repair',
+            'Three writes to restore a lighthouse',
+            solved.has('beacon') ? 'done' : 'radio',
+            'show',
+            'beacon',
+          ) +
+            bench() +
             row(
               'ESP32 development board',
               'Rotate the board and separate the layers',
@@ -303,28 +393,39 @@
             link('Reddit', 'https://www.reddit.com/user/Akash_me/', 'reddit'),
         ];
       case 'map':
-        return ['THE HEADLAND', 'Trail map', map()];
+        return [`The headland / ${walk.player.mounted ? 'Horseback' : 'On foot'}`, 'Trail map', ''];
       case 'menu':
         return [
-          'THE HEADLAND',
-          'Paused',
-          row('Trail map', 'Walk to a landmark', 'map', 'show', 'map') +
-            row('Projects', '', 'folder', 'show', 'projects') +
-            nav('about') +
+          'Aakash Pugazh',
+          'Field guide',
+          nav('about') +
+            row('Selected projects', '', 'folder', 'show', 'projects') +
+            row('Engineering puzzles', '', 'swarm', 'show', 'problems') +
+            bench() +
+            nav('lab') +
             nav('mail') +
-            `${bench()}<h3>Controls</h3><p>WASD or arrows to walk, Shift to run, Space to jump. Drag to look, scroll to zoom, click the ground to walk. On touch, move with your left thumb and look with your right.</p><p>E to inspect · R to centre the camera · M for map · P for projects · Esc for menu</p><div class="buttons"><button class="key" data-reset>Back to ridge</button><button class="key" data-title>Title screen</button></div>`,
+            (walk
+              ? `<details><summary>Controls</summary><p>Move with WASD or the arrow keys. Shift runs, Space jumps. Drag to look, scroll to zoom or tap open ground to travel. On a touchscreen, steer with the left thumb.</p><p>H calls the horse, mounts or dismounts. V changes the camera. R recentres it. E opens a nearby stop. M opens the map and P opens projects.</p></details><button class="key" data-reset>Return to ridge</button>`
+              : ''),
         ];
       default:
         return [sites[key].place.toUpperCase(), sites[key].name, list(key)];
     }
   }
-  function show(key, back = false) {
-    if (!back && dialog.open && current !== key) historyStack.push(current);
+  function show(key, restore) {
+    if (!restore && dialog.open && current !== key) {
+      historyStack.push({
+        key: current,
+        opener: document.activeElement?.dataset.show,
+        scroll: dialog.scrollTop,
+      });
+    }
     cleanup?.();
     cleanup = null;
     current = key;
     walk?.release();
     const [kicker, title, html] = panel(key);
+    dialog.dataset.page = key;
     kickerEl.textContent = kicker;
     $('#heading').textContent = title;
     // Only authored panel markup goes through this path. Captured data stays in form fields.
@@ -333,8 +434,28 @@
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     $('#close-dialog').focus({ preventScroll: true });
+    if (key === 'map')
+      window.trailChart(inside, walk, sites, solved, (x, z, id) => {
+        dialog.close();
+        walk.travel(x, z, id);
+      });
+    const challenge = $('#challenge');
+    if (challenge) {
+      const id = challenge.dataset.problem;
+      const mount = id === 'beacon' ? window.mountBeacon : window.mountChallenge;
+      mount(challenge, id, () => {
+        solved.add(id);
+        try {
+          localStorage.setItem(progressKey, JSON.stringify([...solved]));
+        } catch {}
+      });
+    }
     if ($('.preview')) inspect(projects[key]?.[4] || 'board');
     if (key === 'bench') window.mountBench($('#workbench'));
+    if (restore) {
+      dialog.scrollTop = restore.scroll;
+      inside.querySelector(`[data-show="${restore.opener}"]`)?.focus({ preventScroll: true });
+    }
   }
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
@@ -348,10 +469,12 @@
       walk.reset();
       dialog.close();
     }
-    if (btn.hasAttribute('data-title')) location.assign(location.pathname);
   });
   $('#close-dialog').onclick = () => dialog.close();
-  $('#back').onclick = () => show(historyStack.pop(), true);
+  $('#back').onclick = () => {
+    const previous = historyStack.pop();
+    if (previous) show(previous.key, previous);
+  };
   dialog.addEventListener('close', () => {
     cleanup?.();
     cleanup = null;
@@ -496,11 +619,14 @@
     };
   }
 
+  enter();
+
   const initial = location.hash.slice(1);
-  const alias = { experience: 'work', contact: 'mail', stack: 'work', flash: 'gg_flash_mgr' };
+  const alias = { work: 'experience', contact: 'mail', stack: 'experience', flash: 'gg_flash_mgr' };
   const key = Object.hasOwn(alias, initial) ? alias[initial] : initial;
   if (
-    ['projects', 'bench', 'board'].includes(key) ||
+    ['projects', 'bench', 'board', 'experience', 'problems'].includes(key) ||
+    Object.hasOwn(problems, key) ||
     Object.hasOwn(sites, key) ||
     Object.hasOwn(projects, key)
   )

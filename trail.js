@@ -85,26 +85,27 @@ function makeTrail() {
     return length;
   }
 
+  function direct(a, b) {
+    const steps = Math.ceil(hypot(a.x - b.x, a.z - b.z) * 10);
+    for (let i = 0; i < steps; i++)
+      if (!walkable(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
+    return walkable(b.x, b.z);
+  }
+
   // Uniform grid BFS only runs on destination selection. Prefer straight lines on open slopes.
   function route(x, z, tx, tz) {
     if (!walkable(tx, tz)) return [];
-    function open(a, b) {
-      const steps = Math.ceil(hypot(a.x - b.x, a.z - b.z) * 10);
-      for (let i = 0; i < steps; i++)
-        if (!walkable(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
-      return true;
-    }
     const start = { x, z },
       end = { x: tx, z: tz };
-    if (open(start, end)) return [end];
+    if (direct(start, end)) return [end];
     const queue = [start],
       seen = new Set();
     for (let i = 0; i < queue.length; i++) {
       const p = queue[i];
-      if (hypot(p.x - tx, p.z - tz) < 0.8 && open(p, end)) {
+      if (hypot(p.x - tx, p.z - tz) < 0.8 && direct(p, end)) {
         const path = [end];
         for (let child = p, step = p.parent; step; child = step, step = step.parent) {
-          if (!open(step, path[0])) path.unshift({ x: child.x, z: child.z });
+          if (!direct(step, path[0])) path.unshift({ x: child.x, z: child.z });
         }
         return path;
       }
@@ -119,11 +120,11 @@ function makeTrail() {
           key = 512 * a + b;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (walkable(a, b) && open(p, { x: a, z: b })) queue.push({ x: a, z: b, parent: p });
+        if (walkable(a, b) && direct(p, { x: a, z: b })) queue.push({ x: a, z: b, parent: p });
       }
     }
     return [];
   }
-  return { height, shore, walls, obstacles, walkable, pathDistance, route, boom };
+  return { height, shore, walls, obstacles, walkable, pathDistance, direct, route, boom };
 }
 if (typeof module !== 'undefined') module.exports = makeTrail;

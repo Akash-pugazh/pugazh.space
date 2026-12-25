@@ -2,13 +2,15 @@
 
 Static portfolio and third-person coastal walk. Serve the repository over HTTP (`python3 -m http.server 8247 --bind 127.0.0.1`) and open [the site](http://127.0.0.1:8247/). There is no build step. Local file URLs cannot load the model reliably.
 
-- [Projects](http://127.0.0.1:8247/#projects), [the display workbench](http://127.0.0.1:8247/#bench) and [contact](http://127.0.0.1:8247/#contact) work without starting the game. The original site remains under `2026/`.
-- The walk loads Three.js and local scene assets on demand. Use **WASD** or arrows, **Shift** to run, **Space** to jump, drag to look, wheel to zoom, or click terrain to navigate. **M** opens the trail map, **E** inspects a stop, **P** opens projects and **Esc** pauses. On touchscreens, drag on the left to move and on the right to look.
+- The walk starts automatically. [Projects](http://127.0.0.1:8247/#projects), [engineering puzzles](http://127.0.0.1:8247/#problems), [display workbench](http://127.0.0.1:8247/#bench) and [contact](http://127.0.0.1:8247/#contact) work even without WebGL. The original site remains under `2026/`.
+- Use **WASD** or arrows, **Shift** to run, **Space** to jump, drag to look, wheel to zoom, or click terrain to travel. **H** whistles for the horse, mounts when nearby and dismounts while riding. **V** cycles tracking, wide, reverse and follow shots. **R** resets the camera. On touchscreens, drag on the left to move and on the right to look.
+- **M** opens the chart. Choose a named stop for automatic travel, or mark a point and confirm **Ride here** or **Walk here**. Movement input takes over. **E** inspects a stop, **P** opens projects and **Esc** opens the field guide.
+- The overlook tests UART queue sizing (`#buffer`), the cottage has a three-write display repair (`#beacon`), the saddle tests retry policies (`#delivery`), and the radio house schedules agents (`#agents`). A solved station lights green. Progress stays in this browser. The beacon puzzle only replaces a saved frame on explicit request.
 - The workbench expects a full HT16K33 write (00 pointer plus 16 hex bytes, without the I²C address). It saves the current frame locally and displays it at the keeper’s cottage. The C export targets [Aakash’s driver](https://github.com/Akash-pugazh/esp-ht16k33) and needs an initialized ESP-IDF bus. The browser does not communicate with a physical board.
 
 ## Checks
 
-Run `node --test` for terrain, routing, camera and frame tests. With the local server running and Chrome installed, run the browser regression suite from the repository root:
+Run `node --test` for terrain, routing, camera, riding, frame and puzzle tests. With the local server running and Chrome installed, run the browser regression suite from the repository root:
 
 ```sh
 TOOLS=$(mktemp -d)
@@ -18,4 +20,6 @@ NODE_PATH="$TOOLS/node_modules" node tests/browser.cjs
 
 ## Assets
 
-See `assets/coast/CREDITS.md`, `assets/landmarks/CREDITS.md`, `assets/vegetation/CREDITS.md`, `assets/explorer/CREDITS.txt`, `three-LICENSE.txt` and the font license files. The covers are renders of the game. The embedded Mixamo character is for in-game use, not a standalone downloadable asset library.
+See `assets/coast/CREDITS.md`, `assets/landmarks/CREDITS.md`, `assets/vegetation/CREDITS.md`, `assets/explorer/CREDITS.txt`, `three-LICENSE.txt` and the font licenses (`Manrope-LICENSE.txt`, `assets/barlowcondensed.txt`, `assets/ibmplexmono.txt`). The covers are renders of the game. The rider uses adapted Mixamo motion for in-game use, not standalone redistribution. The bay horse adapts artwork by [Wildfire Games](https://www.wildfiregames.com/), distributed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/); see `assets/horse/LICENSE.txt` for sources and changes.
+
+See [the style guide and repository selection](DESIGN.md) and [technical portfolio research](docs/research/technical-portfolios.md).

@@ -1,0 +1,245 @@
+.problem {
+  container-type: inline-size;
+  color: var(--ink);
+  font: 550 1rem/1.5 var(--sans);
+  margin: 0 0 8px;
+  border-bottom: 2px solid var(--ink);
+}
+.problem p {
+  margin: 0 0 16px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.problem p:first-child {
+  color: var(--ink);
+}
+.problem strong {
+  color: var(--ink);
+  font-weight: 800;
+}
+.problem .legend,
+.problem th,
+.problem td,
+.problem .settings,
+.problem .reading,
+.problem .samples,
+.problem .lane {
+  font: 400 0.84rem/1.45 var(--mono);
+}
+.problem .legend {
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+.problem .alert {
+  color: #a33621;
+}
+.problem .samples {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  padding: 10px 0;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--line);
+  align-items: end;
+  text-align: center;
+  font-size: clamp(0.75rem, 3.8cqi, 0.9rem);
+}
+.problem .samples span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.problem .samples i {
+  background: currentColor;
+  width: 58%;
+  min-height: 1px;
+}
+.problem .samples .alert {
+  font-weight: bold;
+  text-decoration: underline;
+}
+.problem table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 12px;
+  text-align: left;
+}
+.problem th,
+.problem td {
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.problem thead th {
+  color: var(--muted);
+  border-block: 1px solid var(--ink);
+}
+.problem tbody th {
+  font: 700 0.89rem/1.3 var(--sans);
+}
+.problem [data-credits] {
+  width: 21%;
+}
+.problem td.alert {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.problem .dispatch td,
+.problem .dispatch thead th:not(:first-child) {
+  text-align: center;
+  padding-inline: 0;
+}
+.problem .dispatch td {
+  padding-block: 0;
+  width: 21%;
+}
+.problem .dispatch label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.problem .dispatch label:has(:checked) {
+  background: #102f3810;
+}
+.problem .dispatch input {
+  margin: 0;
+  padding: 0;
+  height: 17px;
+  width: 17px;
+  accent-color: #a33621;
+  cursor: pointer;
+}
+.problem .settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 174px), 1fr));
+  gap: 12px;
+}
+.problem select {
+  width: 100%;
+  display: block;
+  margin: 5px 0 0;
+  background: transparent;
+  color: var(--ink);
+  font: 650 1rem var(--sans);
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.problem .commands {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.problem button,
+.problem summary {
+  min-height: 44px;
+  padding: 8px 15px;
+  font: 700 0.95rem/1.4 var(--sans);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  color: var(--ink);
+}
+.problem button[type='submit'],
+.problem button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.problem button[type='submit']:hover {
+  background: #a33621;
+  border-color: #a33621;
+  color: white;
+}
+.problem :focus-visible {
+  outline: 3px solid #a33621;
+  outline-offset: 2px;
+}
+.problem [role='status']:not(:empty) {
+  border-left: 3px solid var(--ink);
+  padding-left: 14px;
+  margin: 16px 0;
+  scroll-margin-bottom: 18px;
+}
+.problem [role='status']:has(.verdict.alert) {
+  border-color: #a33621;
+}
+.problem .verdict {
+  font: 600 1.6rem/1.15 var(--display);
+}
+.problem .reading {
+  margin: 6px 0;
+}
+.problem .lane {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  align-items: center;
+  margin: 5px 0;
+}
+.problem .lane div {
+  height: 28px;
+  position: relative;
+  background: #102f3810;
+}
+.problem .lane span {
+  position: absolute;
+  top: 0;
+  background: var(--ink);
+  color: var(--paper);
+  line-height: 28px;
+  text-align: center;
+  border-right: 1px solid var(--paper);
+}
+.problem .lane + .lane span {
+  background: #a33621;
+  color: white;
+}
+.problem details {
+  border-top: 1px solid var(--line);
+}
+.problem details[open] {
+  padding-bottom: 18px;
+}
+.problem summary {
+  border: 0;
+  padding: 12px 0;
+  color: #a33621;
+}
+.problem summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 415px) {
+  .problem .settings {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .problem .settings label {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 40% 60%;
+  }
+  .problem select {
+    margin: 0;
+    padding-inline: 4px;
+  }
+  .problem th,
+  .problem td,
+  .problem .legend {
+    font-size: 0.76rem;
+  }
+  .problem tbody th {
+    font-size: 0.82rem;
+  }
+  .problem .dispatch label {
+    gap: 4px;
+  }
+  .problem [role='status']:not(:empty) {
+    padding-left: 7px;
+  }
+}

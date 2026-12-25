@@ -43,9 +43,15 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
   const plants = makeVegetation(scene, trail.height, coast.clearance);
   trail.obstacles.push(...plants.trees);
   const field = window.makeField(scene, trail, sites);
-  const [actor] = await Promise.all([loadExplorer(), ready, ...tasks]);
+  const [actor, horse] = await Promise.all([
+    loadExplorer(),
+    window.loadHorse?.().catch((err) => console.warn('Horse unavailable', err)),
+    ready,
+    ...tasks,
+  ]);
+  if (horse) scene.add(horse.root);
   scene.add(actor.root);
-  // Soft sky reflection on the rescue suit, with the sun behind it.
+  // Bounce light on the rider with the sun behind the ridge.
   const fill = new T.DirectionalLight(0xd6ebff, 0.82);
   fill.position.set(6, 3, 3);
   scene.add(fill);
@@ -66,17 +72,49 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
   const up = new T.Vector3(0, 1, 0);
   const normal = new T.Vector3();
   const ray = new T.Raycaster();
-  const start = new T.Vector3(),
-    look = new T.Vector3(),
-    view = new T.Vector3();
+  const look = new T.Vector3(),
+    view = new T.Vector3(),
+    offset = new T.Vector3();
+  const horseShadow = shadow.clone();
+  horseShadow.material = shadow.material.clone();
+  horseShadow.scale.set(1.6, 3.3, 1);
+  if (horse) scene.add(horseShadow);
+  const shots = [
+    { name: 'follow', turn: 0, pitch: 0.13, length: 4.35, fov: 52 },
+    { name: 'track', turn: 1.18, pitch: 0.035, length: 7.8, fov: 34 },
+    { name: 'vista', turn: -0.48, pitch: 0.52, length: 13, fov: 47 },
+    { name: 'reverse', turn: Math.PI - 0.22, pitch: 0.09, length: 5.8, fov: 40 },
+  ];
+  let shot = 0,
+    pan = 0,
+    fov = 52,
+    saddle = 0;
+  function select(i) {
+    shot = i;
+    canvas.dataset.view = shots[i].name;
+    document.querySelector('#camera').setAttribute('aria-pressed', String(i > 0));
+  }
+  function positionHorse(body, dt, quiet) {
+    const { x, z, angle } = body;
+    const dx = 0.74 * Math.sin(angle),
+      dz = 0.74 * Math.cos(angle);
+    const fore = trail.height(x + dx, z + dz),
+      aft = trail.height(x - dx, z - dz);
+    const rise = T.MathUtils.clamp(Math.atan2(fore - aft, 1.48), -0.42, 0.42);
+    const y = trail.height(x, z);
+    horse.root.position.set(x, (fore + aft + 2 * y) / 4, z);
+    horse.root.rotation.set(-rise, angle, 0, 'YXZ');
+    horse.update(dt, body.speed, quiet);
+    horseShadow.position.set(x, y + 0.04, z);
+    horseShadow.quaternion.copy(horse.root.quaternion);
+  }
   let yaw = 0,
     pitch = 0.13,
     distance = 4.35,
     angle = 0,
     lift = 0.13,
     range = 4.35;
-  let intro = 0,
-    time = 0,
+  let time = 0,
     ground = trail.height(0, 18),
     quality = 1,
     slow = 0;
@@ -103,8 +141,17 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     const smooth = quiet ? 1 : 1 - Math.exp(-dt * 10);
     ground += (floor - ground) * smooth;
     actor.root.position.set(x, floor + h - 0.028, z);
-    actor.root.rotation.y = player.angle - 0.25 * (1 - intro) * (quiet ? 0 : 1);
-    actor.update(dt, speed, h > 0.04, quiet);
+    actor.root.rotation.y = player.angle;
+    const riding = player.mounted && !!horse;
+    actor.update(dt, speed, h > 0.04, quiet, riding);
+    if (horse) positionHorse(player.horse, dt, quiet);
+    if (riding) {
+      actor.root.position
+        .copy(horse.root.position)
+        .add(offset.copy(horse.seat).applyQuaternion(horse.root.quaternion))
+        .sub(offset.copy(actor.seat).applyQuaternion(actor.root.quaternion));
+    }
+    shadow.visible = !riding;
     shadow.position.set(x, floor + 0.035, z);
     normal
       .set(
@@ -119,12 +166,22 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     buildings.update(time);
     field(time);
     angle += (yaw - angle) * smooth;
-    lift += (pitch - lift) * smooth;
-    const forward = Math.cos(angle),
-      side = Math.sin(angle);
-    const portrait = camera.aspect < 0.84;
-    const shoulder = portrait ? 0.14 : 0.45;
-    look.set(x + forward * shoulder, ground + 1.37 + h * 0.48, z - side * shoulder);
+    const preset = shots[shot],
+      portrait = camera.aspect < 0.84;
+    // Off-axis shots change the lens, not the movement coordinate frame.
+    const ease = quiet ? 1 : 1 - Math.exp(-dt * 3.4);
+    saddle += (Number(riding) - saddle) * smooth;
+    const turn = preset.turn - pan;
+    pan += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
+    lift += ((shot ? preset.pitch : pitch) - lift) * (shot ? ease : smooth);
+    const forward = Math.cos(angle + pan),
+      side = Math.sin(angle + pan);
+    const shoulder = shot || portrait ? 0.08 : 0.43;
+    look.set(
+      x + forward * shoulder,
+      ground + (shot ? 1.18 : 1.37) + saddle * 0.58 + h * 0.48,
+      z - side * shoulder,
+    );
     const len = trail.boom(
       look.x,
       look.y,
@@ -132,37 +189,36 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       side * Math.cos(lift),
       Math.sin(lift),
       forward * Math.cos(lift),
-      distance,
+      (shot ? preset.length : distance) + saddle * 1.8,
     );
-    range = Math.min(len, range + (len - range) * smooth);
+    range = Math.min(len, range + (len - range) * ease);
     view
       .set(side * Math.cos(lift), Math.sin(lift), forward * Math.cos(lift))
       .multiplyScalar(range)
       .add(look);
-    if (quiet) intro = 1;
-    const blend = T.MathUtils.smootherstep(intro, 0, 1);
-    start.set(x + (portrait ? 0.22 : 0.44), floor + (portrait ? 1.7 : 1.84), z + (portrait ? 5.1 : 4.35));
-    camera.position.copy(start).lerp(view, blend);
-    start.add(new T.Vector3(portrait ? -0.13 : -1.1, portrait ? -0.46 : -0.2, -4));
-    camera.lookAt(start.lerp(look, blend));
-    camera.fov = T.MathUtils.lerp(
-      portrait ? 61 : 46,
-      (portrait ? 66 : 52) + (quiet ? 0 : Math.max(0, speed - 2)),
-      blend,
-    );
+    camera.position.copy(view);
+    camera.lookAt(look);
+    fov += (preset.fov + (portrait ? 14 : 0) + (quiet || shot ? 0 : Math.max(0, speed - 2)) - fov) * ease;
+    camera.fov = fov;
     camera.updateProjectionMatrix();
-    actor.root.visible = range > 0.77 || blend < 0.7;
+    actor.root.visible = range > 0.77;
+    if (horse) horse.root.visible = !riding || actor.root.visible;
     coast.update(time, camera);
     renderer.render(scene, camera);
-    intro = Math.min(1, intro + dt * (speed > 0.1 ? 2 : 1 / 2.6));
   }
   return {
     draw,
     resize,
+    hasHorse: !!horse,
+    cycle() {
+      select((shot + 1) % shots.length);
+    },
     get yaw() {
       return angle;
     },
     reset(player) {
+      select(0);
+      pan = 0;
       angle = yaw = 0;
       pitch = lift = 0.13;
       distance = range = 4.35;
@@ -175,7 +231,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     orbit(dx, dy) {
       yaw -= dx * 0.005;
       pitch = T.MathUtils.clamp(pitch + dy * 0.004, -0.26, 0.98);
-      intro = 1;
+      if (shot) select(0);
     },
     zoom(delta) {
       distance = T.MathUtils.clamp(distance + delta * 0.006, 2.25, 8);

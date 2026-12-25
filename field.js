@@ -56,12 +56,44 @@ window.makeField = function makeField(scene, trail, sites) {
     block(x + dx * 0.1, y + 1.04, z + dz * 0.1, 0.87, 0.29, 0.06, post, yaw);
     face(ctx, x + dx * 0.132, y + 1.04, z + dz * 0.132, 0.83, 0.26, yaw);
   }
+  // A powered radio box at each problem site. A green pilot lamp records a repair.
+  const indicators = [];
+  for (const site of Object.values(sites)) {
+    if (!site.station) continue;
+    const x = site.x + (site.side || 1) * 1.31,
+      z = site.z;
+    const y = trail.height(x, z),
+      yaw = -(site.side || 1) * 0.42;
+    const front = (d) => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+    if (!site.side) {
+      block(x, y + 0.38, z, 0.14, 1.18, 0.14, post, yaw);
+      trail.obstacles.push({ x, z, r: 0.16, top: y + 1.05 });
+    }
+    const h = y + (site.side ? 0.68 : 0.92);
+    block(x, h, z, 0.55, 0.33, 0.23, iron, yaw);
+    const label = canvas(432, 210);
+    label.fillStyle = '#d9d4b7';
+    label.fillRect(0, 0, 432, 210);
+    label.fillStyle = '#122c31';
+    label.font = 'bold 39px sans-serif';
+    label.fillText(site.station.toUpperCase(), 32, 66);
+    for (let j = 0; j < 6; j++) label.fillRect(32, 89 + j * 15, 230, 6);
+    const [a, b] = front(0.117);
+    face(label, a, h, b, 0.5, 0.27, yaw);
+    const lens = new T.MeshBasicMaterial({ toneMapped: false });
+    const [sx, sz] = front(0.128);
+    const light = new T.Mesh(new T.SphereGeometry(0.038, 12, 8), lens);
+    light.position.set(sx + Math.cos(yaw) * 0.143, h - 0.032, sz - Math.sin(yaw) * 0.143);
+    scene.add(light);
+    indicators.push({ site, lens });
+  }
   const ctx = canvas(512, 256),
     y = trail.height(-9, -10) + 1.35;
   block(-9.86, y, -7.84, 0.69, 0.37, 0.13, iron);
   const screen = face(ctx, -9.86, y, -7.77, 0.63, 0.315, 0, true);
   let previous;
   function update(t) {
+    for (const { site, lens } of indicators) lens.color.setHex(site.solved() ? 0x74ffae : 0xff9a37);
     if (previous !== window.displayFrame) {
       previous = window.displayFrame;
       ctx.fillStyle = '#151515';
