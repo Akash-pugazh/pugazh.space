@@ -162,11 +162,11 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     get yaw() {
       return angle;
     },
-    reset() {
+    reset(player) {
       angle = yaw = 0;
       pitch = lift = 0.13;
       distance = range = 4.35;
-      ground = trail.height(0, 18);
+      ground = trail.height(player.x, player.z);
     },
     follow(heading, dt) {
       const turn = heading - Math.PI - yaw;

@@ -30,6 +30,12 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           // Exercise the actual collision field, including scene-generated rocks and trees.
           const create = window.makeTrail;
           window.makeTrail = () => {
+            const start = window.startWalk;
+            window.startWalk = (...args) => {
+              window.bayView = args[0];
+              window.walker = start(...args);
+              return window.walker;
+            };
             window.field = create();
             return window.field;
           };
@@ -106,6 +112,32 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         await page.keyboard.press('Escape');
         await page.keyboard.press('Escape');
         await page.getByRole('heading', { name: 'Paused' }).waitFor({ timeout: 3000 });
+        // A recenter at the cottage must not jump back to the height of the ridge.
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const jump = await page.evaluate(() => {
+          const player = window.walker.player;
+          Object.assign(player, { x: -9, z: -6, speed: 0 });
+          const positions = [];
+          const boom = field.boom;
+          field.boom = (...args) => {
+            positions.push(args[1]);
+            return boom(...args);
+          };
+          bayView.draw(player, 1);
+          bayView.reset(player);
+          bayView.draw(player, 1 / 60);
+          field.boom = boom;
+          window.walker.reset();
+          return Math.abs(positions[1] - positions[0]);
+        });
+        assert.ok(jump < 0.1, 'recenter changed height by ' + jump);
+        await page.keyboard.press('Escape');
+        await page.keyboard.down('Shift');
+        await page.keyboard.down('w');
+        await page.waitForFunction(() => window.walker.player.z < 13, null, { timeout: 5000 });
+        await page.keyboard.up('w');
+        await page.keyboard.up('Shift');
+        await page.keyboard.press('Escape');
         await page.evaluate(() => {
           location.hash = 'projects';
         });

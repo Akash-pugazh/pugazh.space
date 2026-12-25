@@ -32,7 +32,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     cancel();
     release();
     Object.assign(player, { x: 0, z: 18, angle: Math.PI, h: 0, v: 0 });
-    bay.reset();
+    bay.reset(player);
   }
   function toast(message) {
     const node = $('#toast');
@@ -64,7 +64,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     if (e.repeat) return;
     keys.add(key);
     if (key === ' ') jump();
-    if (key === 'r') bay.reset();
+    if (key === 'r') bay.reset(player);
     if (key === 'e' && nearby) show(nearby);
     if (key === 'm') show('map');
     if (key === 'p') show('projects');
@@ -85,8 +85,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.48 && !thumb) {
       thumb = point;
       stick.hidden = false;
-      stick.style.left = point.x + 'px';
-      stick.style.top = point.y + 'px';
+      stick.style.left = `${point.x}px`;
+      stick.style.top = `${point.y}px`;
       stick.firstElementChild.style.transform = 'none';
     } else if (!drag) drag = point;
   };
@@ -122,6 +122,25 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     if (drag?.id === e.pointerId) drag = null;
   };
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  function slide(x, z) {
+    const obstacle = trail.obstacles.find((o) => Math.hypot(x - o.x, z - o.z) < o.r + 0.29);
+    if (obstacle) {
+      // Project movement onto the rock tangent, rather than walking in place on a glancing hit.
+      const nx = player.x - obstacle.x,
+        nz = player.z - obstacle.z;
+      const tangent = ((z - player.z) * nx - (x - player.x) * nz) / (nx * nx + nz * nz);
+      const a = player.x - nz * tangent,
+        b = player.z + nx * tangent;
+      if (Math.abs(tangent) > 0.0001 && trail.walkable(a, b)) {
+        player.x = a;
+        player.z = b;
+        return;
+      }
+    }
+    if (x !== player.x && trail.walkable(x, player.z)) player.x = x;
+    else if (z !== player.z && trail.walkable(player.x, z)) player.z = z;
+    else player.speed = 0;
+  }
   function step(dt) {
     const sx = held('d', 'arrowright') - held('a', 'arrowleft') + dx;
     const sz = held('s', 'arrowdown') - held('w', 'arrowup') + dz;
@@ -131,7 +150,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     else if (route.length) {
       vx = route[0].x - player.x;
       vz = route[0].z - player.z;
-      if (Math.hypot(vx, vz) < 0.055) {
+      if (Math.hypot(vx, vz) < 0.001) {
         route.shift();
         if (!route.length && destination) {
           const key = destination;
@@ -143,7 +162,9 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
     } else vx = vz = 0;
     const len = Math.hypot(vx, vz);
     const sprint = keys.has('shift') || Math.hypot(dx, dz) > 0.9;
-    const speed = len ? (sprint ? 4.8 : route.length ? 2.65 : 1.7) : 0;
+    let speed = 0;
+    if (len && sprint) speed = 4.8;
+    else if (len) speed = route.length ? 2.65 : 1.7;
     player.speed += (speed - player.speed) * (1 - Math.exp(-dt * 11));
     if (len) {
       const turn = Math.atan2(vx, vz) - player.angle;
@@ -157,9 +178,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
       } else if (route.length) {
         cancel();
         toast('Path blocked. Choose a closer spot.');
-      } else if (trail.walkable(x, player.z)) player.x = x;
-      else if (trail.walkable(player.x, z)) player.z = z;
-      else player.speed = 0;
+      } else slide(x, z);
       stride += player.speed * dt;
       if (stride > (sprint ? 1.38 : 0.82) && !player.h) {
         footstep(sprint);
@@ -173,7 +192,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep) {
   function hud() {
     const dist = (s) => Math.hypot(s.x - player.x, s.z - player.z);
     const goal = sites[destination || 'mail'];
-    $('#distance').textContent = Math.round(dist(goal)) + ' m';
+    $('#distance').textContent = `${Math.round(dist(goal))} m`;
     $('#place').textContent = goal.place;
     const near = Object.keys(sites).find((k) => dist(sites[k]) < 2.55);
     if (nearby !== near) {
