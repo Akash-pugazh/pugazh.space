@@ -112,6 +112,23 @@ window.makeCoast = function makeCoast(scene, trail, load) {
   }
   ground.setAttribute('color', new T.Float32BufferAttribute(weights, 3));
   ground.computeVertexNormals();
+  // Sample the same diagonal and vertices as the rendered PlaneGeometry.
+  // The continuous height field differs by several cm on uneven ground.
+  const columns = ground.parameters.widthSegments + 1;
+  const step = ground.parameters.width / (columns - 1);
+  function floor(x, z) {
+    const u = (x - pos.getX(0)) / step,
+      v = (z - pos.getZ(0)) / step;
+    const col = Math.floor(u),
+      row = Math.floor(v);
+    const i = row * columns + col;
+    const a = u - col,
+      b = v - row;
+    if (a + b <= 1) return (1 - a - b) * pos.getY(i) + a * pos.getY(i + 1) + b * pos.getY(i + columns);
+    return (
+      (a + b - 1) * pos.getY(i + columns + 1) + (1 - a) * pos.getY(i + columns) + (1 - b) * pos.getY(i + 1)
+    );
+  }
   const cliff = load('rock_face_03-diff'),
     cliffN = load('rock_face_03-nor_gl', false);
   const surface = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93 });
@@ -203,6 +220,7 @@ window.makeCoast = function makeCoast(scene, trail, load) {
   }
   return {
     land,
+    floor,
     clearance,
     update(t, camera) {
       dome.position.copy(camera.position);

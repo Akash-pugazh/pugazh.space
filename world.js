@@ -51,6 +51,18 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
   ]);
   if (horse) scene.add(horse.root);
   scene.add(actor.root);
+  const boots = window.makePose(actor.root, 'TrailRider', [
+    ['mixamorigLeftFoot', 1],
+    ['mixamorigRightFoot', 1],
+  ]);
+  const hooves =
+    horse &&
+    window.makePose(horse.root, 'Bay', [
+      ['Horse_Hand_L', 1],
+      ['Horse_Hand_R', 1],
+      ['Horse_Foot_L', -1],
+      ['Horse_Foot_R', -1],
+    ]);
   // Bounce light on the rider with the sun behind the ridge.
   const fill = new T.DirectionalLight(0xd6ebff, 0.82);
   fill.position.set(6, 3, 3);
@@ -98,13 +110,17 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     const { x, z, angle } = body;
     const dx = 0.74 * Math.sin(angle),
       dz = 0.74 * Math.cos(angle);
-    const fore = trail.height(x + dx, z + dz),
-      aft = trail.height(x - dx, z - dz);
-    const rise = T.MathUtils.clamp(Math.atan2(fore - aft, 1.48), -0.42, 0.42);
-    const y = trail.height(x, z);
+    const fore = coast.floor(x + dx, z + dz),
+      aft = coast.floor(x - dx, z - dz);
+    const rise = T.MathUtils.clamp(Math.atan2(fore - aft, 1.48), -0.69, 0.69);
+    const across = coast.floor(x + dz, z - dx) - coast.floor(x - dz, z + dx);
+    const roll = T.MathUtils.clamp(Math.atan2(across, 1.48), -0.16, 0.16);
+    const y = coast.floor(x, z);
     horse.root.position.set(x, (fore + aft + 2 * y) / 4, z);
-    horse.root.rotation.set(-rise, angle, 0, 'YXZ');
+    horse.root.rotation.set(-rise, angle, roll, 'YXZ');
+    hooves.restore();
     horse.update(dt, body.speed, quiet);
+    hooves.apply(coast.floor, dt);
     horseShadow.position.set(x, y + 0.04, z);
     horseShadow.quaternion.copy(horse.root.quaternion);
   }
@@ -139,13 +155,15 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       resize();
     }
     const { x, z, h, speed } = player,
-      floor = trail.height(x, z);
+      floor = coast.floor(x, z);
     const smooth = quiet ? 1 : 1 - Math.exp(-dt * 10);
     ground += (floor - ground) * smooth;
-    actor.root.position.set(x, floor + h - 0.028, z);
+    actor.root.position.set(x, floor + h, z);
     actor.root.rotation.y = player.angle;
     const riding = player.mounted && !!horse;
+    boots.restore();
     actor.update(dt, speed, h > 0.04, quiet, riding);
+    boots.apply(riding ? null : coast.floor, dt, h, player.whistle);
     if (horse) positionHorse(player.horse, dt, quiet);
     if (riding) {
       actor.root.position
@@ -237,7 +255,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       angle = yaw = player.angle - Math.PI;
       pitch = lift = 0.13;
       distance = range = 4.35;
-      ground = trail.height(player.x, player.z);
+      ground = coast.floor(player.x, player.z);
     },
     follow(heading, dt) {
       const turn = heading - Math.PI - yaw;

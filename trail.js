@@ -1,8 +1,8 @@
 // Coordinates are metres. North is -Z; the ocean is at Y = 0.
 function makeTrail() {
   const { sin, cos, hypot, abs, min, max } = Math;
-  function smooth(t) {
-    t = max(0, min(t, 1));
+  function smooth(value) {
+    const t = max(0, min(value, 1));
     return t * t * (3 - 2 * t);
   }
   function shore(x, z) {
@@ -74,7 +74,7 @@ function makeTrail() {
     }
     return true;
   }
-  const walkable = (x, z) => shore(x, z) > 2.1 && clear(x, z, 0.29);
+  const walkable = (x, z, radius = 0.29) => shore(x, z) > 1.81 + radius && clear(x, z, radius);
   function boom(x, y, z, dx, dy, dz, length) {
     for (let t = 0.2; t < length + 0.12; t += 0.12) {
       const a = x + t * dx,
@@ -85,27 +85,27 @@ function makeTrail() {
     return length;
   }
 
-  function direct(a, b) {
+  function direct(a, b, allowed = walkable) {
     const steps = Math.ceil(hypot(a.x - b.x, a.z - b.z) * 10);
     for (let i = 0; i < steps; i++)
-      if (!walkable(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
-    return walkable(b.x, b.z);
+      if (!allowed(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps)) return false;
+    return allowed(b.x, b.z);
   }
 
   // Uniform grid BFS only runs on destination selection. Prefer straight lines on open slopes.
-  function route(x, z, tx, tz) {
-    if (!walkable(tx, tz)) return [];
+  function route(x, z, tx, tz, allowed = walkable) {
+    if (!allowed(tx, tz)) return [];
     const start = { x, z },
       end = { x: tx, z: tz };
-    if (direct(start, end)) return [end];
+    if (direct(start, end, allowed)) return [end];
     const queue = [start],
       seen = new Set();
     for (let i = 0; i < queue.length; i++) {
       const p = queue[i];
-      if (hypot(p.x - tx, p.z - tz) < 0.8 && direct(p, end)) {
+      if (hypot(p.x - tx, p.z - tz) < 0.8 && direct(p, end, allowed)) {
         const path = [end];
         for (let child = p, step = p.parent; step; child = step, step = step.parent) {
-          if (!direct(step, path[0])) path.unshift({ x: child.x, z: child.z });
+          if (!direct(step, path[0], allowed)) path.unshift({ x: child.x, z: child.z });
         }
         return path;
       }
@@ -120,7 +120,7 @@ function makeTrail() {
           key = 512 * a + b;
         if (seen.has(key)) continue;
         seen.add(key);
-        if (walkable(a, b) && direct(p, { x: a, z: b })) queue.push({ x: a, z: b, parent: p });
+        if (allowed(a, b) && direct(p, { x: a, z: b }, allowed)) queue.push({ x: a, z: b, parent: p });
       }
     }
     return [];

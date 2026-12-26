@@ -44,12 +44,12 @@ window.trailChart = function trailChart(node, walk, sites, solved, go) {
       ctx.fillStyle = level % 2 < 0.11 ? '#849375' : bands[Math.min(9, Math.floor(level / 2))];
       ctx.fillRect(i, j, 2, 2);
     }
-  const line = (points) => 'M' + points.map(({ x, z }) => `${x} ${z}`).join('L');
+  const line = (points) => `M${points.map(({ x, z }) => `${x} ${z}`).join('L')}`;
   svg.querySelector('.track').setAttribute('d', line(entries.map(([, s]) => s)));
   const message = node.querySelector('p'),
     start = node.querySelector('.itinerary button');
   function mark(x, z, key) {
-    const route = trail.route(player.x, player.z, x, z);
+    const route = walk.route(x, z);
     const marker = svg.querySelector('.mark');
     marker.setAttribute('cx', x);
     marker.setAttribute('cy', z);

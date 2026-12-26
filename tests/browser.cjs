@@ -33,7 +33,15 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           };
         });
       if (mode === 'asset-failure') await page.route('**/assets/explorer/**', (r) => r.abort());
-      if (mode === 'walk')
+      if (mode === 'walk') {
+        await page.route('**/world.js', async (route) => {
+          const response = await route.fetch();
+          const body = (await response.text()).replace(
+            'scene.add(actor.root);',
+            'scene.add(actor.root); window.rigs = {actor, horse, coast};',
+          );
+          await route.fulfill({ response, body });
+        });
         await page.route('**/walk.js', async (route) => {
           const response = await route.fetch();
           const body = `${await response.text()}
@@ -45,6 +53,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           };`;
           await route.fulfill({ response, body });
         });
+      }
       await page.goto(origin);
       assert.equal(await page.locator('#title-screen, #enter-sim, #help').count(), 0);
       const nav = page.locator('nav[aria-label="Portfolio"]');
@@ -91,9 +100,17 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           await page.keyboard.press('v');
           assert.equal(await page.locator('#bay').getAttribute('data-view'), shot);
         }
+        await require('./physics.cjs')(page);
         await page.keyboard.press('f');
         assert.ok(!(await page.evaluate(() => window.walker.player.mounted)));
         await page.keyboard.down('f');
+        const handAtMouth = () => {
+          const root = window.rigs.actor.root;
+          const joint = (name) =>
+            root.getObjectByName(`mixamorig${name}`).getWorldPosition(new window.THREE.Vector3());
+          return joint('RightHand').distanceTo(joint('Head')) < 0.26;
+        };
+        await page.waitForFunction(handAtMouth, null, { timeout: 2200 });
         await page.waitForFunction(() => {
           const { x, z, horse } = window.walker.player;
           return Math.hypot(x - horse.x, z - horse.z) < 1.5;
@@ -104,6 +121,15 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
           'horse reply',
         );
         assert.ok(!(await page.evaluate(() => window.walker.player.mounted)));
+        await page.waitForFunction(() => !window.walker.player.whistle, null, { timeout: 1200 });
+        assert.equal(await page.evaluate(handAtMouth), false, 'arm returns to gait after the call');
+        await page.keyboard.down('f');
+        await page.waitForFunction(handAtMouth, null, { timeout: 2200 });
+        await page.keyboard.up('f');
+        assert.ok(
+          !(await page.evaluate(() => window.walker.player.mounted)),
+          'holding F near the saddle must not mount',
+        );
         // A summoned horse normally arrives on the joystick side. A tap isn't steering.
         const tap = await page.evaluate(() => {
           const points = [];
@@ -186,7 +212,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         await page.keyboard.press('Escape');
         await page.getByRole('heading', { name: 'Field guide' }).waitFor({ timeout: 3000 });
         await page.locator('dialog summary').click();
-        assert.match(await page.locator('.controls').first().innerText(), /Hold F\s+Call horse/i);
+        assert.match(await page.locator('.controls').first().innerText(), /Hold F\s+Whistle for horse/i);
         assert.ok((await page.locator('.controls kbd').count()) >= 12);
         // A recenter at the cottage must not jump back to the height of the ridge.
         await page.emulateMedia({ reducedMotion: 'no-preference' });

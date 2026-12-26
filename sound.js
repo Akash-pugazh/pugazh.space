@@ -128,7 +128,8 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
   function cue(id) {
     if (!active()) return;
     if (id === 'called') {
-      const t = audio.currentTime,
+      // The rider raises the hand before blowing the whistle.
+      const t = audio.currentTime + 0.2,
         osc = audio.createOscillator(),
         gain = audio.createGain();
       osc.frequency.setValueAtTime(1140, t);
@@ -141,7 +142,7 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
       osc.start(t);
       osc.stop(t + 0.5);
       rustle(1850, 0.25, 0.042);
-      play(Math.random() > 0.5 ? 'reply' : 'whinny', 0.31, vary(), 0, 0.44);
+      play(Math.random() > 0.5 ? 'reply' : 'whinny', 0.31, vary(), 0, 0.66);
     } else if (id === 'mounted' || id === 'dismounted') {
       tack();
       play('snort', 0.23, vary(), 0.15, 0.18);

@@ -8,6 +8,8 @@ Static portfolio and third-person coastal walk. Serve the repository over HTTP (
 - The overlook tests UART queue sizing (`#buffer`), the cottage has a three-write display repair (`#beacon`), the saddle tests retry policies (`#delivery`), and the radio house schedules agents (`#agents`). A solved station lights green. Progress stays in this browser. The beacon puzzle only replaces a saved frame on explicit request.
 - The workbench expects a full HT16K33 write (00 pointer plus 16 hex bytes, without the I²C address). It saves the current frame locally and displays it at the keeper’s cottage. The C export targets [Aakash’s driver](https://github.com/Akash-pugazh/esp-ht16k33) and needs an initialized ESP-IDF bus. The browser does not communicate with a physical board.
 
+Hold **F** for about half a second to raise a hand and whistle. The horse stops within reach and waits for you to mount. On foot, you can slide along its flank or take a route around it. Each boot and hoof adjusts to the slope beneath it.
+
 Sound starts on the first interaction. The speaker toggles the whole mix and saves the setting in this browser. Surf and wind adjust with the terrain, foot and hoof sounds follow animation phase, and the horse responds to a whistle. See `assets/sfx/LICENSE.txt` for the adapted CC BY-SA 3.0 effects by [Wildfire Games](https://www.wildfiregames.com/).
 
 ## Checks

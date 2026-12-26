@@ -65,6 +65,7 @@
         script('horse.js').catch(() => {}),
         ...[
           'coast.js',
+          'pose.js',
           'character.js',
           'field.js',
           'landmarks.js',
@@ -200,7 +201,7 @@
       ['Shift', 'Run or gallop'],
       ['Space', 'Jump'],
       ['F', 'Mount or dismount'],
-      ['Hold F', 'Call horse'],
+      ['Hold F', 'Whistle for horse'],
       ['E', 'Inspect a stop'],
       ['M', 'Map'],
       ['P', 'Projects'],
@@ -215,7 +216,7 @@
     const touch = [
       ['Drag left side', 'Move'],
       ['Drag right side', 'Look around'],
-      ['Hold right side', 'Call horse'],
+      ['Hold right side', 'Whistle for horse'],
       ['Tap horse', 'Mount or dismount'],
     ];
     const list = (pairs) =>
