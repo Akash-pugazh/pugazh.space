@@ -189,13 +189,6 @@ main:after {
   font-weight: 700;
   font-size: 0.94rem;
 }
-#ride {
-  padding-right: 18px;
-}
-#ride svg {
-  width: 27px;
-  height: 27px;
-}
 #status {
   left: var(--edge);
   max-width: 80%;
@@ -263,11 +256,6 @@ main:after {
 }
 #bay:not([data-view='follow']) ~ #hud-layer .actions {
   bottom: 6vh;
-}
-@media (pointer: fine) {
-  #bay:not([data-view='follow']) ~ #hud-layer .actions:not(:hover, :focus-within) #ride {
-    opacity: 0;
-  }
 }
 #bay:not([data-view='follow']) ~ #hud-layer .actions:not(:hover, :focus-within) #camera {
   opacity: 0.6;
@@ -403,13 +391,49 @@ dialog strong {
 .gazetteer button:hover {
   color: var(--amber);
 }
+body:has(#bay[hidden]) .in-world {
+  display: none;
+}
+dialog[data-page='menu'] summary {
+  font: 600 1.35rem/1.2 var(--display);
+  padding-block: 12px;
+}
+dialog[data-page='menu'] details {
+  border-bottom: 1px solid var(--line);
+}
+dialog[data-page='menu'] [data-reset] {
+  margin-top: 18px;
+}
+.controls {
+  margin: 0 0 12px;
+  padding: 0;
+}
+.controls div {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.controls dd {
+  margin: 0;
+  font-size: 0.94rem;
+}
+.controls kbd {
+  font: 400 0.86rem/1.4 var(--mono);
+  color: var(--amber);
+}
 .register,
 .survey {
   margin-top: -22px;
 }
 .project-entry {
   font: 600 1.72rem/1.15 var(--display);
-  padding: 0;
+  padding: 0 clamp(12px, 1.2vw, 20px);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
   gap: 0;
 }
 .project-entry b,
@@ -436,11 +460,19 @@ dialog strong {
   color: var(--muted);
 }
 .project-entry:is(:hover, :focus-visible) {
-  background: var(--ink);
-  color: var(--paper);
+  background-color: #e9e6d3;
+  box-shadow: inset 3px 0 var(--amber);
 }
-.project-entry:is(:hover, :focus-visible) :is(small, time, b, svg) {
-  color: inherit;
+.project-entry:is(:hover, :focus-visible) > span {
+  color: #83341f;
+}
+.project-entry:focus-visible {
+  outline-color: var(--amber);
+  outline-offset: -2px;
+}
+#challenge + .project-entry {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
 }
 .register + .row {
   border: 0;

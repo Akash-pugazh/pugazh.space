@@ -54,5 +54,12 @@ window.loadExplorer = async function loadExplorer() {
   update(0, 0, false, false, true);
   const seat = model.getObjectByName('mixamorigHips').getWorldPosition(new T.Vector3());
   update(0, 0, false, false);
-  return { root, update, seat };
+  return {
+    root,
+    update,
+    seat,
+    get phase() {
+      return phase;
+    },
+  };
 };

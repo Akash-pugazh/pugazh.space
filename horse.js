@@ -48,5 +48,12 @@ window.loadHorse = async function loadHorse() {
   }
 
   update(0, 0, false);
-  return { root, update, seat };
+  return {
+    root,
+    update,
+    seat,
+    get phase() {
+      return phase;
+    },
+  };
 };

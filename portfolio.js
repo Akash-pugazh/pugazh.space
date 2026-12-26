@@ -36,7 +36,6 @@
   };
   let walk,
     failed = false;
-  const mapButton = $('.mast [data-show="map"]');
   function script(src) {
     return new Promise((resolve, reject) => {
       const el = document.createElement('script');
@@ -48,7 +47,8 @@
   }
   function unavailable() {
     failed = true;
-    canvas.hidden = hudLayer.hidden = mapButton.hidden = true;
+    soundscape.disable();
+    canvas.hidden = hudLayer.hidden = true;
     $('#still').hidden = $('#status').hidden = false;
     $('#status').textContent = '3D is unavailable. Projects and puzzles are still open.';
     walk?.release();
@@ -76,8 +76,8 @@
       const trail = window.makeTrail(),
         bay = await window.makeBay(canvas, trail, quiet, sites);
       if (failed) return;
-      walk = window.startWalk(bay, trail, sites, show, footstep, whistle);
-      canvas.hidden = hudLayer.hidden = mapButton.hidden = false;
+      walk = window.startWalk(bay, trail, sites, show, soundscape);
+      canvas.hidden = hudLayer.hidden = false;
       $('#still').hidden = true;
       if (!dialog.open && document.activeElement === document.body) canvas.focus({ preventScroll: true });
     } catch (error) {
@@ -87,104 +87,8 @@
       clearTimeout(timeout);
     }
   }
-  // Procedural Web Audio (subtle ocean surf ambience + UI cues + footsteps)
-  let audio = null,
-    ambientGain = null,
-    enabled = false;
-  function initAudio() {
-    if (audio || !window.AudioContext) return;
-    audio = new AudioContext();
-    // Gentle filtered brown-noise ocean surf bed
-    const len = audio.sampleRate * 3;
-    const buf = audio.createBuffer(1, len, audio.sampleRate);
-    const data = buf.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      data[i] = (lastOut + 0.02 * white) / 1.02;
-      lastOut = data[i];
-      data[i] *= 2.4;
-    }
-    const src = audio.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const filter = audio.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 340;
-    const lfo = audio.createOscillator();
-    const lfoGain = audio.createGain();
-    lfo.frequency.value = 0.14;
-    lfoGain.gain.value = 140;
-    lfo.connect(lfoGain).connect(filter.frequency);
-    ambientGain = audio.createGain();
-    ambientGain.gain.value = 0.0;
-    src.connect(filter).connect(ambientGain).connect(audio.destination);
-    src.start();
-    lfo.start();
-  }
-  function setAudio(on) {
-    enabled = on;
-    $('#sound').ariaPressed = String(enabled);
-    $('#sound use').setAttribute('href', enabled ? '#audio' : '#mute');
-    if (enabled) {
-      initAudio();
-      if (audio?.state === 'suspended') audio.resume();
-      ambientGain?.gain.setTargetAtTime(0.09, audio.currentTime, 0.35);
-      tone(520, 0.06);
-      tone(780, 0.09, 0.05);
-    } else if (ambientGain && audio) {
-      ambientGain.gain.setTargetAtTime(0.0, audio.currentTime, 0.25);
-    }
-  }
-  function tone(f = 490, d = 0.07, delay = 0) {
-    if (!enabled || !audio) return;
-    const t = audio.currentTime + delay;
-    const osc = audio.createOscillator(),
-      gain = audio.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = f;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + d + 0.02);
-  }
-  function whistle() {
-    // The explicit call gesture makes a whistle even if the ambient surf is off.
-    initAudio();
-    if (!audio) return;
-    audio.resume();
-    const t = audio.currentTime,
-      gain = audio.createGain(),
-      osc = audio.createOscillator();
-    osc.frequency.setValueAtTime(1180, t);
-    osc.frequency.exponentialRampToValueAtTime(2040, t + 0.17);
-    osc.frequency.exponentialRampToValueAtTime(1540, t + 0.39);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.055, t + 0.054);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.43);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.45);
-  }
-  function footstep(sprint, mounted) {
-    if (!enabled || !audio) return;
-    const t = audio.currentTime;
-    const osc = audio.createOscillator(),
-      gain = audio.createGain();
-    osc.type = 'triangle';
-    if (mounted) tone(148, 0.042, 0.086);
-    const stepPitch = sprint ? 115 : 88;
-    osc.frequency.setValueAtTime(mounted ? 180 : stepPitch, t);
-    osc.frequency.exponentialRampToValueAtTime(42, t + 0.06);
-    gain.gain.setValueAtTime(sprint ? 0.05 : 0.032, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(t);
-    osc.stop(t + 0.08);
-  }
-  $('#sound').onclick = () => setAudio(!enabled);
+  const soundscape = window.makeSoundscape($('#sound'), dialog);
+  dialog.addEventListener('problem-result', (e) => soundscape.cue(e.detail ? 'solved' : 'failure'));
 
   const projects = {
     'open-downloader': [
@@ -290,6 +194,35 @@
   const nav = (key) => row(sites[key].name, sites[key].place, sites[key].icon, 'show', key);
   const bench = () =>
     row('Build a display frame', '16 × 8 editor, I²C bytes and ESP-IDF code', 'chip', 'show', 'bench');
+  function controls() {
+    const actions = [
+      ['WASD / ↑←↓→', 'Move'],
+      ['Shift', 'Run or gallop'],
+      ['Space', 'Jump'],
+      ['F', 'Mount or dismount'],
+      ['Hold F', 'Call horse'],
+      ['E', 'Inspect a stop'],
+      ['M', 'Map'],
+      ['P', 'Projects'],
+      ['Q', 'Puzzles'],
+      ['Esc', 'Field guide'],
+      ['V', 'Change camera'],
+      ['R', 'Recenter camera'],
+      ['Drag', 'Look around'],
+      ['Scroll', 'Zoom'],
+      ['Click', 'Travel to point'],
+    ];
+    const touch = [
+      ['Drag left side', 'Move'],
+      ['Drag right side', 'Look around'],
+      ['Hold right side', 'Call horse'],
+      ['Tap horse', 'Mount or dismount'],
+    ];
+    const list = (pairs) =>
+      pairs.map(([key, name]) => `<div><dt><kbd>${key}</kbd></dt><dd>${name}</dd></div>`).join('');
+    return `<details class="in-world"><summary>Controls</summary>
+      <dl class="controls">${list(actions)}</dl><h3>Touch</h3><dl class="touch controls">${list(touch)}</dl></details>`;
+  }
   function panel(key) {
     const id = sites[key]?.problem || (Object.hasOwn(problems, key) ? key : null);
     if (id) {
@@ -398,15 +331,17 @@
         return [
           'Aakash Pugazh',
           'Field guide',
-          nav('about') +
+          controls() +
+            '<div class="in-world">' +
+            row('Trail map', '', 'map', 'show', 'map') +
+            '</div>' +
             row('Selected projects', '', 'folder', 'show', 'projects') +
             row('Engineering puzzles', '', 'swarm', 'show', 'problems') +
             bench() +
             nav('lab') +
+            nav('about') +
             nav('mail') +
-            (walk
-              ? `<details><summary>Controls</summary><p>Move with WASD or the arrow keys. Shift runs, Space jumps. Drag to look, scroll to zoom or tap open ground to travel. On a touchscreen, steer with the left thumb.</p><p>H calls the horse, mounts or dismounts. V changes the camera. R recentres it. E opens a nearby stop. M opens the map and P opens projects.</p></details><button class="key" data-reset>Return to ridge</button>`
-              : ''),
+            '<button class="key in-world" data-reset>Return to ridge</button>',
         ];
       default:
         return [sites[key].place.toUpperCase(), sites[key].name, list(key)];
@@ -432,6 +367,7 @@
     inside.replaceChildren(document.createRange().createContextualFragment(html));
     $('#back').hidden = !historyStack.length;
     if (!dialog.open) dialog.showModal();
+    soundscape.mix();
     dialog.scrollTop = 0;
     $('#close-dialog').focus({ preventScroll: true });
     if (key === 'map')

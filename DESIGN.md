@@ -1,6 +1,6 @@
 # Headland · field notes
 
-The headland is the home page. Keep the horizon clear. During loading the opening frame sits behind live portfolio links. No title gate, control ribbon, idle toasts or badges. The guide keeps keyboard references on request. V changes the composition, lens and position of the camera; the viewfinder and horse actions remain available on touch.
+The headland is the home page. Keep the horizon clear. During loading the opening frame sits behind live portfolio links. No title gate, control ribbon, idle toasts or badges. The single menu icon opens the field guide. Keep keys and actions in separate columns there, not on the HUD. No fixed horse button: tap F to ride, hold F to whistle. Touch users hold the right side and tap the horse. The camera trails a moving character, with a grace period after manual orbit. V changes the composition, lens and position. Use a light tint and an inset oxide rule for project hover; keep the date and folio inset even on hover.
 
 ## Field sheets
 Use cream stock #f5f0df, marine ink #102f38, secondary #40595b, rules #b9c4b9 and red oxide #a33621 for routes, folios and actions. Keep the world in focus behind a single cut sheet. Each project is a numbered entry with a mechanism, a field sketch derived from the subject and a direct link to its source. The chart uses the actual terrain, with a numbered stop list and travel by the current mode. Make solved stations visible on the chart.

@@ -44,6 +44,7 @@
   <script defer src="beacon.js"></script>
   <script defer src="chart.js"></script>
   <script defer src="challenges.js"></script>
+  <script defer src="sound.js"></script>
   <script defer src="portfolio.js"></script>
 </head>
 <body>
@@ -75,7 +76,6 @@
     <symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8.4 8.4 0 1 1 1.6 7M4 4v6h6"/></symbol>
     <symbol id="jump" viewBox="0 0 24 24"><path d="m5 11 7-7 7 7m-7-7v12M5 20h14"/></symbol>
     <symbol id="lens" viewBox="0 0 24 24"><path d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4"/><circle cx="12" cy="12" r="5"/></symbol>
-    <symbol id="horse" viewBox="0 0 24 24"><path d="M5 21c4-2 4-6 3-9l-2 2-3-.4-1-2L7 5l-.5-3 4 2c8 1 10 8 10 17M12 4l2-2 1 3M9 7.5v.2M6 9l3 3M13 8c2 4 1 8-2 11"/></symbol>
   </svg>
 
   <main>
@@ -87,9 +87,6 @@
     <header class="mast">
       <h1><button data-show="about">Aakash Pugazh</button></h1>
       <nav aria-label="Portfolio">
-        <button data-show="projects">Projects</button>
-        <button data-show="problems">Puzzles</button>
-        <button data-show="map" hidden>Map</button>
         <button data-show="menu" aria-label="Field guide"><svg aria-hidden="true"><use href="#menu"/></svg></button>
       </nav>
     </header>
@@ -97,9 +94,8 @@
     <section id="hud-layer" aria-label="On the trail" hidden>
       <button id="cancel-route" hidden><span id="place"></span><span id="distance"></span><svg aria-label="Cancel"><use href="#close"/></svg></button>
       <div class="actions">
-        <button id="ride" aria-keyshortcuts="H"><svg aria-hidden="true"><use href="#horse"/></svg><span>Call horse</span></button>
         <button id="camera" aria-label="Change camera" aria-keyshortcuts="V" aria-pressed="false"><svg aria-hidden="true"><use href="#lens"/></svg></button>
-        <button id="sound" aria-label="Ocean sound" aria-pressed="false"><svg aria-hidden="true"><use href="#mute"/></svg></button>
+        <button id="sound" aria-label="Sound effects and ambience" aria-pressed="true"><svg aria-hidden="true"><use href="#audio"/></svg></button>
       </div>
       <button id="near" hidden></button>
       <div id="stick" hidden><i></i></div>

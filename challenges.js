@@ -313,6 +313,7 @@
       for (const field in spec.initial)
         if (typeof spec.initial[field] === 'number') plan[field] = Number(plan[field]);
       const result = spec.run(plan);
+      node.dispatchEvent(new CustomEvent('problem-result', { bubbles: true, detail: result.ok }));
       credits.forEach((cell, i) => {
         const { credits, ok } = result.runs[i];
         cell.textContent = credits.map((n, index) => `${index ? 'B' : 'A'}×${n}`).join(' ');

@@ -1,12 +1,22 @@
 // Input and locomotion share one movement path, including touch and map routes.
-window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle) {
+window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
   const $ = (s) => document.querySelector(s),
     canvas = $('#bay'),
     dialog = $('dialog');
   const player = { x: 0, z: 18, speed: 0, angle: Math.PI, h: 0, v: 0 };
   const ride = window.makeRide(player, trail);
   player.horse = ride.horse;
-  $('#ride').hidden = !bay.hasHorse;
+  let rideTimer,
+    touchTimer,
+    steeringYaw,
+    orbitHold = 0;
+  const holdMs = 480;
+  function clearInput() {
+    clearTimeout(rideTimer);
+    clearTimeout(touchTimer);
+    rideTimer = touchTimer = undefined;
+    steeringYaw = undefined;
+  }
   const keys = new Set(),
     stick = $('#stick');
   let drag,
@@ -14,13 +24,13 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
     dx = 0,
     dz = 0,
     last = performance.now(),
-    stride = 0,
     route = [],
     destination,
     pin,
     nearby,
     toastTimer;
   function release() {
+    clearInput();
     keys.clear();
     drag = thumb = null;
     dx = dz = 0;
@@ -37,6 +47,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
     release();
     Object.assign(player, { x: 0, z: 18, angle: Math.PI, h: 0, v: 0 });
     ride.reset();
+    orbitHold = 0;
     bay.reset(player);
   }
   function toast(message) {
@@ -52,13 +63,16 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
     if (!route.length) toast('Choose a spot on the trail.');
     pin = route.length ? { x, z } : null;
   }
-  function horseAction() {
-    if (!bay.hasHorse || ride.action === 'Approaching') return;
+  function horseAction(call = false) {
+    if (!bay.hasHorse || dialog.open || canvas.hidden) return;
+    if (call ? ride.action !== 'Call horse' : !['Mount', 'Dismount'].includes(ride.action)) return;
     const action = ride.interact();
-    if (action === 'called') whistle();
+    if (action !== 'blocked' && action !== 'airborne') soundscape.cue(action);
     if (action === 'blocked') toast('Move onto open ground.');
     if (action === 'mounted' || action === 'dismounted') {
       cancel();
+      steeringYaw = undefined;
+      orbitHold = 0;
       bay.follow(player.angle, 1);
     }
     hud();
@@ -66,7 +80,6 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
   function jump() {
     if (!player.mounted && player.h === 0 && !dialog.open) player.v = 4.4;
   }
-  $('#ride').onclick = horseAction;
   $('#camera').onclick = bay.cycle;
   $('#cancel-route').onclick = cancel;
   $('#jump-key').onclick = jump;
@@ -83,18 +96,32 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
     if (e.repeat) return;
     keys.add(key);
     if (key === ' ') jump();
-    if (key === 'h') horseAction();
+    if (key === 'f') {
+      rideTimer = setTimeout(() => {
+        rideTimer = undefined;
+        horseAction(true);
+      }, holdMs);
+    }
     if (key === 'v') bay.cycle();
     if (key === 'r') bay.reset(player);
     if (key === 'e' && nearby) show(nearby);
     if (key === 'm') show('map');
     if (key === 'p') show('projects');
+    if (key === 'q') show('problems');
     if (key === 'escape') {
       e.preventDefault();
       show('menu');
     }
   });
-  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('keyup', (e) => {
+    const key = e.key.toLowerCase();
+    keys.delete(key);
+    if (key === 'f' && rideTimer !== undefined) {
+      clearTimeout(rideTimer);
+      rideTimer = undefined;
+      horseAction();
+    }
+  });
   canvas.onwheel = (e) => {
     e.preventDefault();
     bay.zoom(e.deltaY);
@@ -109,12 +136,22 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
       stick.style.left = `${point.x}px`;
       stick.style.top = `${point.y}px`;
       stick.firstElementChild.style.transform = 'none';
-    } else if (!drag) drag = point;
+    } else if (!drag) {
+      drag = point;
+      if (e.pointerType === 'touch')
+        touchTimer = setTimeout(() => {
+          if (drag === point && point.delta <= 5) {
+            point.held = true;
+            horseAction(true);
+          }
+        }, holdMs);
+    }
   };
   canvas.onpointermove = (e) => {
     if (thumb?.id === e.pointerId) {
       const x = e.clientX - thumb.x,
         z = e.clientY - thumb.y;
+      thumb.delta = Math.max(thumb.delta, Math.hypot(x, z));
       const d = Math.max(48, Math.hypot(x, z));
       dx = x / d;
       dz = z / d;
@@ -125,11 +162,25 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
       drag.delta += Math.hypot(x, y);
       drag.x = e.clientX;
       drag.y = e.clientY;
-      if (drag.delta > 5) bay.orbit(x, y);
+      if (drag.delta > 5) {
+        bay.orbit(x, y);
+        orbitHold = 1.15;
+        steeringYaw = undefined;
+      }
     }
   };
   canvas.onpointerup = (e) => {
-    if (drag?.id === e.pointerId && drag.delta <= 5) {
+    const pointer = thumb?.id === e.pointerId ? thumb : drag;
+    if (pointer?.id !== e.pointerId || pointer.delta > 5 || pointer.held) return;
+    if (
+      e.pointerType === 'touch' &&
+      ['Mount', 'Dismount'].includes(ride.action) &&
+      bay.onHorse(e.clientX, e.clientY)
+    ) {
+      horseAction();
+      return;
+    }
+    if (pointer === drag) {
       const p = bay.point(e.clientX, e.clientY);
       if (p) travel(p.x, p.z);
     }
@@ -140,7 +191,10 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
       dx = dz = 0;
       stick.hidden = true;
     }
-    if (drag?.id === e.pointerId) drag = null;
+    if (drag?.id === e.pointerId) {
+      clearTimeout(touchTimer);
+      drag = null;
+    }
   };
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
   function slide(x, z) {
@@ -165,9 +219,15 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
   function step(dt) {
     const sx = held('d', 'arrowright') - held('a', 'arrowleft') + dx;
     const sz = held('s', 'arrowdown') - held('w', 'arrowup') + dz;
-    let vx = sx * Math.cos(bay.yaw) + sz * Math.sin(bay.yaw);
-    let vz = sz * Math.cos(bay.yaw) - sx * Math.sin(bay.yaw);
-    if (Math.hypot(vx, vz) > 0.09) cancel();
+    // Lock the movement axes for a held input. Otherwise following a strafe
+    // rotates the movement vector again on every frame and sends it in circles.
+    const moving = Math.hypot(sx, sz) > 0.09;
+    if (!moving || orbitHold > 0) steeringYaw = undefined;
+    if (moving) steeringYaw ??= bay.yaw;
+    const yaw = steeringYaw ?? bay.yaw;
+    let vx = sx * Math.cos(yaw) + sz * Math.sin(yaw);
+    let vz = sz * Math.cos(yaw) - sx * Math.sin(yaw);
+    if (moving) cancel();
     else if (route.length) {
       vx = route[0].x - player.x;
       vz = route[0].z - player.z;
@@ -184,7 +244,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
     const len = Math.hypot(vx, vz);
     const sprint = keys.has('shift') || Math.hypot(dx, dz) > 0.9;
     let speed = 0;
-    if (len && player.mounted) speed = sprint ? 8.2 : route.length ? 6.6 : 4.4;
+    if (len && player.mounted && sprint) speed = 8.2;
+    else if (len && player.mounted) speed = route.length ? 6.6 : 4.4;
     else if (len && sprint) speed = 4.8;
     else if (len) speed = route.length ? 2.65 : 1.7;
     player.speed += (speed - player.speed) * (1 - Math.exp(-dt * 11));
@@ -201,26 +262,21 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
         cancel();
         toast('Path blocked. Choose a closer spot.');
       } else slide(x, z);
-      stride += player.speed * dt;
-      if (stride > (sprint ? 1.38 : 0.82) && !player.h) {
-        footstep(sprint, player.mounted);
-        stride = 0;
-      }
     }
+    const airborne = player.h > 0;
     player.v -= dt * 12;
     player.h = Math.max(0, player.h + player.v * dt);
-    if (!player.h) player.v = 0;
+    if (!player.h) {
+      player.v = 0;
+      if (airborne) soundscape.cue('land');
+    }
   }
   function hud() {
     const dist = (s) => Math.hypot(s.x - player.x, s.z - player.z);
-    const action = ride.action;
-    const label = $('#ride span');
-    if (label.textContent !== action) label.textContent = action;
-    $('#ride').disabled = action === 'Approaching';
     $('#jump-key').hidden = player.mounted;
     $('#cancel-route').hidden = !pin;
     if (pin) {
-      $('#distance').textContent = Math.ceil(dist(pin)) + ' m';
+      $('#distance').textContent = `${Math.ceil(dist(pin))} m`;
       $('#place').textContent = sites[destination]?.place || 'Waypoint';
     }
     const near = Object.keys(sites).find((k) => dist(sites[k]) < 2.55);
@@ -240,8 +296,10 @@ window.startWalk = function startWalk(bay, trail, sites, show, footstep, whistle
       step(dt / n);
       ride.step(dt / n);
     }
-    if (route.length && !drag) bay.follow(player.angle, dt);
+    orbitHold = Math.max(0, orbitHold - dt);
+    if (!drag && !orbitHold && player.speed > 0.15) bay.follow(player.angle, dt);
     bay.draw(player, dt);
+    soundscape.tick(player, trail, bay.yaw, dt, bay.bootPhase, bay.hoofPhase);
     hud();
   }
   window.addEventListener('resize', bay.resize);

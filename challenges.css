@@ -85,6 +85,13 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.problem .dispatch {
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+.problem .dispatch th:first-child {
+  width: 37%;
+}
 .problem .dispatch td,
 .problem .dispatch thead th:not(:first-child) {
   text-align: center;
@@ -100,10 +107,19 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
+  padding-right: 0.6em;
   cursor: pointer;
 }
+.problem .dispatch label:hover {
+  background: #102f380c;
+}
 .problem .dispatch label:has(:checked) {
-  background: #102f3810;
+  background: #102f3813;
+  color: #12363c;
+}
+.problem .dispatch label:focus-within {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
 }
 .problem .dispatch input {
   margin: 0;

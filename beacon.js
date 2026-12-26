@@ -37,7 +37,7 @@ if (typeof window !== 'undefined')
   window.mountBeacon = function mountBeacon(node, _, onSolved) {
     node.append(document.querySelector('#beacon-template').content.cloneNode(true));
     const $ = (s) => node.querySelector(s);
-    const { hex, encode } = frameCodec;
+    const { hex, encode } = window.frameCodec;
     function draw(canvas, words) {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#102f38';
@@ -69,9 +69,9 @@ if (typeof window !== 'undefined')
       try {
         const { words, errors } = beacon.patch(ram, $('textarea').value);
         draw($('[data-result]'), words);
+        node.dispatchEvent(new CustomEvent('problem-result', { bubbles: true, detail: !errors.length }));
         if (errors.length) {
-          feedback.textContent =
-            'Still different: ' + errors.map(({ com, mask }) => `COM${com} XOR ${hex(mask, 4)}`).join(', ');
+          feedback.textContent = `Still different: ${errors.map(({ com, mask }) => `COM${com} XOR ${hex(mask, 4)}`).join(', ')}`;
           return;
         }
         feedback.textContent =

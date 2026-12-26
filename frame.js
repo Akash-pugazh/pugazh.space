@@ -57,4 +57,5 @@ esp_err_t start_display(i2c_master_bus_handle_t bus, ht16k33_handle_t *out)
   }
   return { hex, toggle, encode, decode, busTime, firmware };
 })();
+if (typeof window !== 'undefined') window.frameCodec = frameCodec;
 if (typeof module !== 'undefined') module.exports = frameCodec;

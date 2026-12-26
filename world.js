@@ -113,7 +113,9 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     distance = 4.35,
     angle = 0,
     lift = 0.13,
-    range = 4.35;
+    range = 4.35,
+    slope = 0,
+    lead = 0;
   let time = 0,
     ground = trail.height(0, 18),
     quality = 1,
@@ -173,14 +175,20 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     saddle += (Number(riding) - saddle) * smooth;
     const turn = preset.turn - pan;
     pan += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
-    lift += ((shot ? preset.pitch : pitch) - lift) * (shot ? ease : smooth);
+    const pace = quiet ? 0 : Math.min(1, speed / 7);
+    const aheadX = x + Math.sin(player.angle) * 2.8,
+      aheadZ = z + Math.cos(player.angle) * 2.8;
+    const grade = trail.shore(aheadX, aheadZ) > 2 ? Math.atan2(floor - trail.height(aheadX, aheadZ), 2.8) : 0;
+    slope += ((quiet || shot ? 0 : T.MathUtils.clamp(grade * 0.48, -0.1, 0.27)) - slope) * ease;
+    lead += (pace * (shot ? 0.28 : 0.82) - lead) * ease;
+    lift += ((shot ? preset.pitch : pitch + slope) - lift) * (shot ? ease : smooth);
     const forward = Math.cos(angle + pan),
       side = Math.sin(angle + pan);
     const shoulder = shot || portrait ? 0.08 : 0.43;
     look.set(
-      x + forward * shoulder,
+      x + forward * shoulder + lead * Math.sin(player.angle),
       ground + (shot ? 1.18 : 1.37) + saddle * 0.58 + h * 0.48,
-      z - side * shoulder,
+      z - side * shoulder + lead * Math.cos(player.angle),
     );
     const len = trail.boom(
       look.x,
@@ -189,7 +197,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       side * Math.cos(lift),
       Math.sin(lift),
       forward * Math.cos(lift),
-      (shot ? preset.length : distance) + saddle * 1.8,
+      (shot ? preset.length : distance + pace * 0.65) + saddle * 1.8,
     );
     range = Math.min(len, range + (len - range) * ease);
     view
@@ -210,6 +218,12 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     draw,
     resize,
     hasHorse: !!horse,
+    get bootPhase() {
+      return actor.phase;
+    },
+    get hoofPhase() {
+      return horse?.phase;
+    },
     cycle() {
       select((shot + 1) % shots.length);
     },
@@ -219,13 +233,15 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     reset(player) {
       select(0);
       pan = 0;
-      angle = yaw = 0;
+      slope = lead = 0;
+      angle = yaw = player.angle - Math.PI;
       pitch = lift = 0.13;
       distance = range = 4.35;
       ground = trail.height(player.x, player.z);
     },
     follow(heading, dt) {
       const turn = heading - Math.PI - yaw;
+      pitch += (0.13 - pitch) * (1 - Math.exp(-dt * 1.8));
       yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 3.2));
     },
     orbit(dx, dy) {
@@ -235,6 +251,13 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     },
     zoom(delta) {
       distance = T.MathUtils.clamp(distance + delta * 0.006, 2.25, 8);
+    },
+    onHorse(x, y) {
+      if (!horse) return false;
+      ray.setFromCamera({ x: (2 * x) / innerWidth - 1, y: 1 - (2 * y) / innerHeight }, camera);
+      offset.copy(horse.root.position);
+      offset.y += 1.3;
+      return ray.ray.distanceToPoint(offset) < 1.18;
     },
     point(x, y) {
       ray.setFromCamera({ x: (2 * x) / innerWidth - 1, y: 1 - (2 * y) / innerHeight }, camera);
