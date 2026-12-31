@@ -99,9 +99,11 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     { name: 'reverse', turn: Math.PI - 0.22, pitch: 0.09, length: 5.8, fov: 40 },
   ];
   let shot = 0,
+    orbitYaw = null,
     fov = 52,
     saddle = 0;
   function select(i) {
+    orbitYaw = null;
     shot = i;
     canvas.dataset.view = shots[i].name;
     document.querySelector('#camera').setAttribute('aria-pressed', String(i > 0));
@@ -197,12 +199,15 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     // Off-axis shots change the lens, not the movement coordinate frame.
     const ease = quiet ? 1 : 1 - Math.exp(-dt * 3.4);
     saddle += (Number(riding) - saddle) * smooth;
-    // Follow in a single pass, including the last few degrees after a stop.
-    // Choose the short arc across ±π and limit the sweep after a free look.
-    const turn = yaw + preset.turn - angle;
-    const error = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const follow = 1 - Math.exp(-dt * (shot ? 4.5 : 10));
-    angle += quiet ? error : T.MathUtils.clamp(error * follow, -4.8 * dt, 4.8 * dt);
+    // Keep the signed travel of a drag, even if it crosses half a turn.
+    // Only automatic camera moves take the short arc back to the subject.
+    if (orbitYaw !== null) angle += (orbitYaw - angle) * smooth;
+    else {
+      const turn = yaw + preset.turn - angle;
+      const error = Math.atan2(Math.sin(turn), Math.cos(turn));
+      const follow = 1 - Math.exp(-dt * (shot ? 4.5 : 10));
+      angle += quiet ? error : T.MathUtils.clamp(error * follow, -4.8 * dt, 4.8 * dt);
+    }
     const pace = quiet ? 0 : Math.min(1, speed / 7);
     const aheadX = x + Math.sin(player.angle) * 2.8,
       aheadZ = z + Math.cos(player.angle) * 2.8;
@@ -275,16 +280,16 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       ground = coast.floor(player.x, player.z);
     },
     follow(heading, dt) {
+      orbitYaw = null;
       yaw = heading - Math.PI;
       pitch += (0.13 - pitch) * (1 - Math.exp(-dt * 5));
     },
     orbit(dx, dy) {
       if (shot) {
-        yaw = angle;
         pitch = lift;
         select(0);
       }
-      yaw -= dx * 0.005;
+      orbitYaw = (orbitYaw ?? angle) - dx * 0.005;
       pitch = T.MathUtils.clamp(pitch + dy * 0.004, -0.26, 0.98);
     },
     zoom(delta) {

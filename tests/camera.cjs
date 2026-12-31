@@ -39,6 +39,19 @@ module.exports = async function checkCamera(page) {
   await page.keyboard.up('s');
   assert.ok(Math.abs((await state()).angle - pivot.angle) < 0.05, 'backing up changed heading');
 
+  // A fast drag can request more than a half-turn before the next frame.
+  // It must start in the same direction as a small drag, not take a shortcut.
+  const turns = await page.evaluate(() => {
+    const { walker, bayView } = window;
+    return [80, 800, -800].map((dx) => {
+      walker.reset();
+      bayView.orbit(dx, 0);
+      bayView.draw(walker.player, 1 / 60);
+      return Math.sign(bayView.yaw);
+    });
+  });
+  assert.deepEqual(turns, [-1, -1, 1], 'fast drags reversed the camera');
+
   // Looking to the side must not send a held forward input off course.
   await page.evaluate(() => window.walker.reset());
   await page.keyboard.down('w');

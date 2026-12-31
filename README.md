@@ -10,7 +10,7 @@ Static portfolio and third-person coastal walk. Serve the repository over HTTP (
 
 Open **Hardware lab** in the Field guide for the display editor and engineering puzzles, or visit the stations on the trail.
 
-Press **Space** on foot to jump. A running start lets you clear low rocks if there's room to land. The rider bends before takeoff and absorbs the landing, with limited steering in flight. The horse slows for tight turns. Both use a fixed 120 Hz movement clock and the same terrain mesh as the camera. See the [physics notes](docs/research/character-physics.md).
+Press **Space** on foot to jump. A running start lets you clear low rocks if there's room to land. The rider bends before takeoff and absorbs the landing, with limited steering in flight. The horse turns more gradually at higher speeds. Both use a fixed 120 Hz movement clock and the same terrain mesh as the camera. See the [physics notes](docs/research/character-physics.md).
 
 Hold **F** for about half a second to raise a hand and whistle. The horse stops within reach and waits for you to mount. On foot, you can slide along its flank or take a route around it. Each boot and hoof adjusts to the slope beneath it.
 
