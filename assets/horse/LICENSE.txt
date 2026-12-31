@@ -1,0 +1,48 @@
+Bay horse — bay.glb
+
+Original horse artwork and animation: Wildfire Games
+http://www.wildfiregames.com/
+Source: https://github.com/0ad/0ad/tree/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/art
+
+This adaptation, including the new saddle and tack in bay.glb, is distributed
+under the Creative Commons Attribution-ShareAlike 3.0 Unported license.
+http://creativecommons.org/licenses/by-sa/3.0/
+
+Source files relative to the art directory:
+  meshes/skeletal/horse.dae
+  meshes/props/horse/{hair_mane_01,hair_tail_01,rein_01}.dae
+  textures/skins/skeletal/{horse_cherrybay,horse_norm}.png
+  textures/skins/props/horse/hair_black.png
+  animation/quadraped/horse_{idle_01,walk,trot,gallop}.dae
+
+Changes for this project: combined and converted the skinned parts to glTF;
+subdivided and smoothed the body; adjusted coat, mane, tail, reins and materials;
+created a saddle, blanket, stirrups, girth, leather grain and metal hardware;
+added a seat marker; edited the gait timing, foot placement and tail motion,
+including rephasing the gallop into a three-beat canter.
+
+Original Wildfire Games art directory license notice follows:
+
+The files in this directory are Copyright (C) 2009 Wildfire Games.
+
+These files are licensed under the Creative Commons Attribution-Share Alike 3.0
+(CC-by-sa) license, available at http://creativecommons.org/licenses/by-sa/3.0/
+
+Briefly, this means:
+
+* You may use, modify and distribute these files, for commercial and
+  non-commercial purposes.
+
+* If you distribute one of these files, you must include attribution (e.g.
+  in the credits screen of a game or a video, or in a text file accompanying
+  the files). The attribution must include:
+  * A link to http://creativecommons.org/licenses/by-sa/3.0/
+  * The name "Wildfire Games" as the original author
+  * A link to http://www.wildfiregames.com/
+
+* If you distribute one of these files, you must release it (and any
+  modifications you have made to it) under the CC-by-sa license.
+
+Some of the files in the "textures/" directory are derived from materials provided by CGTextures (http://www.cgtextures.com/). The original materials are the property of CGTextures or its contributors. Special permission has been granted by CGTextures to distribute these derived textures as CC-BY-SA. (This has no effect on the standard licensing of CGTextures materials, or on any other work derived from them.)
+
+All CGTextures materials have been altered from their original form. To access original super-high resolution CGTextures materials, please visit http://www.cgtextures.com/ .

@@ -1,0 +1,20 @@
+Headland sound effects
+
+Source recordings copyright (C) 2009 Wildfire Games
+http://www.wildfiregames.com/
+Originals and these adapted sound files: Creative Commons Attribution-ShareAlike 3.0 Unported
+https://creativecommons.org/licenses/by-sa/3.0/
+
+Source tree and license:
+https://github.com/0ad/0ad/tree/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio
+
+These environmental and movement effects were converted from Ogg to mono MP3, trimmed and gain adjusted. Ambient loops were crossfaded. Each hoof is an individual impact extracted from a mounted movement recording.
+
+  grass1–4, gravel1–4: actor/singlesteps/fs_grass1–4, fs_gravel1–4
+  hoof1–4: actor/mounted/movement/mstep110–113
+  whinny, reply: actor/fauna/animal/horse_select2, horse_select3
+  breath, snort: actor/fauna/animal/horse_idle1, horse_idle2
+  wind, gust: ambient/weather/wind_11, windgust_11
+  surf: ambient/water/waverocky_21
+
+Attribution, license and modifications must accompany redistribution of these files. The original procedural UI sounds and whistle in the application code use no source recordings.

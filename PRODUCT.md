@@ -1,0 +1,2 @@
+# Aakash Pugazh
+Embedded firmware, software tools and hands-on engineering, for peers, collaborators and hiring engineers. Land on a coastal path already in control. Explore on foot or ride, follow a marked destination, or go straight to evidence: the source, a working instrument or a reproducible engineering problem. No mandatory game, introduction or sign-in. Keep all work available without WebGL. Never expose private project data.
