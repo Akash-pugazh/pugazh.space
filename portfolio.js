@@ -65,6 +65,7 @@
         script('horse.js').catch(() => {}),
         ...[
           'coast.js',
+          'motion.js',
           'pose.js',
           'character.js',
           'field.js',
@@ -274,7 +275,7 @@
         return [
           'CHENNAI, INDIA',
           'Aakash Pugazh',
-          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in DaVinci Resolve and Premiere Pro.</p>${row('Firmware experience', '', 'radio', 'show', 'experience')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
+          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in Adobe Premiere Pro.</p>${row('Firmware experience', '', 'radio', 'show', 'experience')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
         ];
       case 'experience':
         return [
@@ -301,7 +302,8 @@
               'show',
               'board',
             ) +
-            list(key),
+            list(key) +
+            row('Engineering puzzles', '', 'swarm', 'show', 'problems'),
         ];
       case 'bench':
         return [
@@ -337,8 +339,6 @@
             row('Trail map', '', 'map', 'show', 'map') +
             '</div>' +
             row('Selected projects', '', 'folder', 'show', 'projects') +
-            row('Engineering puzzles', '', 'swarm', 'show', 'problems') +
-            bench() +
             nav('lab') +
             nav('about') +
             nav('mail') +

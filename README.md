@@ -8,13 +8,17 @@ Static portfolio and third-person coastal walk. Serve the repository over HTTP (
 - The overlook tests UART queue sizing (`#buffer`), the cottage has a three-write display repair (`#beacon`), the saddle tests retry policies (`#delivery`), and the radio house schedules agents (`#agents`). A solved station lights green. Progress stays in this browser. The beacon puzzle only replaces a saved frame on explicit request.
 - The workbench expects a full HT16K33 write (00 pointer plus 16 hex bytes, without the I²C address). It saves the current frame locally and displays it at the keeper’s cottage. The C export targets [Aakash’s driver](https://github.com/Akash-pugazh/esp-ht16k33) and needs an initialized ESP-IDF bus. The browser does not communicate with a physical board.
 
+Open **Hardware lab** in the Field guide for the display editor and engineering puzzles, or visit the stations on the trail.
+
+Press **Space** on foot to jump. A running start lets you clear low rocks if there's room to land. The rider bends before takeoff and absorbs the landing, with limited steering in flight. The horse slows for tight turns. Both use a fixed 120 Hz movement clock and the same terrain mesh as the camera. See the [physics notes](docs/research/character-physics.md).
+
 Hold **F** for about half a second to raise a hand and whistle. The horse stops within reach and waits for you to mount. On foot, you can slide along its flank or take a route around it. Each boot and hoof adjusts to the slope beneath it.
 
 Sound starts on the first interaction. The speaker toggles the whole mix and saves the setting in this browser. Surf and wind adjust with the terrain, foot and hoof sounds follow animation phase, and the horse responds to a whistle. See `assets/sfx/LICENSE.txt` for the adapted CC BY-SA 3.0 effects by [Wildfire Games](https://www.wildfiregames.com/).
 
 ## Checks
 
-Run `node --test` for terrain, routing, camera, riding, frame and puzzle tests. With the local server running and Chrome installed, run the browser regression suite from the repository root:
+Run `node --test` for movement, jumps, terrain, routing, camera, riding, frame and puzzle tests. With the local server running and Chrome installed, run the browser regression suite from the repository root:
 
 ```sh
 TOOLS=$(mktemp -d)

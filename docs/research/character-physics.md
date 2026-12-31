@@ -1,0 +1,24 @@
+# Headland field notebook · character physics
+
+The sources below informed the controller. The speeds, contact margins and pose timing are tuning choices for this particular trail, not measurements of a specific person or horse.
+
+## What the sources show
+
+- [Glenn Fiedler · Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/) distinguishes bounding the largest step from always taking equal steps. A fixed clock carries unused time into the next frame. Limiting catch-up work trades slow motion under load for a bound on the work per frame.
+- [Rapier · Character controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#character-controller) casts along the requested path and returns a corrected translation. It does not handle rotation. [Box2D · Character Mover](https://box2d.org/documentation/md_character.html) describes a 2D geometric mover that finds the nearest position satisfying the contact planes, then lets the game remove the velocity component pointing into each surface.
+- Godot’s 3D tutorial starts a [jump](https://github.com/godotengine/godot-docs/blob/master/getting_started/first_3d_game/06.jump_and_squash.rst) on a fresh press with floor contact and applies [gravity](https://github.com/godotengine/godot-docs/blob/master/getting_started/first_3d_game/03.player_movement_code.rst) while airborne.
+- [Rapier · Slopes](https://rapier.rs/docs/user_guides/javascript/character_controller/#slopes) separates the steepest climb from the onset of sliding. [Ground snap](https://rapier.rs/docs/user_guides/javascript/character_controller/#snap-to-ground) requires initial contact, slight downward motion and a small final gap. It keeps a walker on a descent without pulling a jump back to earth.
+- [Tan & Wilson · Grip and limb force limits to turning performance in competition horses](https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:21147799%20AND%20SRC:MED&resultType=core&format=json) measured horses during polo and racing. On tight turns, heading changed more slowly at higher speeds. On broad, fast bends, horses slowed relative to straight running. The study does not set a turn rate for this trail.
+- [Lees, Vanrenterghem & De Clercq · Arm swing in vertical jumps](https://pubmed.ncbi.nlm.nih.gov/15519601/) recorded motion and forces in jumps with and without an arm swing. The arms built energy early, and centre-of-mass velocity and height at takeoff both increased. [Knee and hip contributions during landing](https://pubmed.ncbi.nlm.nih.gov/28632776/) documents joint loading during deceleration. These inform the sequence of poses, not the game's particular timings.
+
+## How the headland uses these ideas
+
+- **One clock.** [motion.js](../../motion.js) advances the rider and the horse at 120 Hz. A frame can contribute at most 100 ms, bounding work after a stall. At 8.2 m/s the fastest mounted step covers less than 7 cm. The browser still renders at its own cadence.
+- **Takeoff and flight.** A standing jump starts with 150 ms of preparation and an upward velocity of 3.02 m/s. Under gravity of 9.81 m/s² that puts the undisturbed apex about 46 cm above takeoff. Running shortens the preparation and adds lift. On a slope the launch includes a bounded contribution from the approach velocity. Once airborne, the arc follows world height, not the terrain beneath it.
+- **Contact.** [pose.js](../../pose.js) bends the hips and knees, coordinates opposite arms and legs, then opens the stance for touchdown. Impact speed relative to the hillside drives recovery. An input within 140 ms before contact waits for the landing crouch instead of adding a second impulse in the air.
+- **Clearance.** [coast.js](../../coast.js) measures the highest transformed vertex of each blocking rock. Before passing above a low obstacle, the controller checks the arc through to an unobstructed exit. Steering pauses for that crossing so the rider cannot brake and land inside the stone. Normal ground collisions remove inward motion and check the remaining slide against a second obstacle.
+- **Routing.** [trail.js](../../trail.js) samples the same triangle surface as the boots and camera. It checks grade and indexes nearby obstacles in 4 m cells. [ride.js](../../ride.js) accounts for the chest and haunches as well as the saddle. A horse standing beside a post may need to move forward before it can pivot. The planner reserves room through bends; manual steering slows as speed increases.
+
+## Repeatable checks
+
+[Motion tests](../../tests/motion.test.js) replay inputs at 30, 60 and 120 frames per second and cover sloped flight, input buffering, low obstacles, pauses and turns. [Browser checks](../../tests/physics.cjs) compare ground samples to triangle raycasts, measure the animated joints and exercise a mounted route through the actual scenery.

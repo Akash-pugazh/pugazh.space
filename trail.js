@@ -60,9 +60,29 @@ function makeTrail() {
     );
   }
   const obstacles = [];
+  // The headland is static after construction. Index expanded footprints so
+  // each clearance probe only visits local rocks, signposts and tree trunks.
+  const cells = new Map();
+  const indexMargin = 1.1;
+  const empty = [];
+  let indexed = 0;
+  const cell = (v) => Math.floor(v / 4);
+  function nearby(x, z) {
+    while (indexed < obstacles.length) {
+      const o = obstacles[indexed++],
+        extent = o.r + indexMargin;
+      for (let a = cell(o.x - extent); a <= cell(o.x + extent); a++)
+        for (let b = cell(o.z - extent); b <= cell(o.z + extent); b++) {
+          const key = 256 * a + b;
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(o);
+        }
+    }
+    return cells.get(256 * cell(x) + cell(z)) || empty;
+  }
   function clear(x, z, margin, y = 0) {
     if (walls(x, z) < margin) return false;
-    for (const o of obstacles) {
+    for (const o of margin <= indexMargin ? nearby(x, z) : obstacles) {
       const radius = o.r + margin;
       if (
         abs(o.x - x) < radius &&
@@ -74,13 +94,46 @@ function makeTrail() {
     }
     return true;
   }
-  const walkable = (x, z, radius = 0.29) => shore(x, z) > 1.81 + radius && clear(x, z, radius);
+  // The renderer installs the triangle sampler once its mesh is built. This
+  // same support surface drives grounded motion, the map and camera clearance.
+  function grade(x, z) {
+    const f = terrain.floor;
+    return hypot(f(x + 0.14, z) - f(x - 0.14, z), f(x, z + 0.14) - f(x, z - 0.14)) / 0.28;
+  }
+  const walkable = (x, z, radius = 0.29, feetY = 0) =>
+    shore(x, z) > 1.81 + radius && grade(x, z) <= 1.18 && clear(x, z, radius, feetY);
+  function normal(x, z, r) {
+    const o = nearby(x, z).find((o) => (x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + r) ** 2);
+    if (o) return { x: x - o.x, z: z - o.z };
+    let boundary;
+    if (walls(x, z) < r) boundary = walls;
+    else if (shore(x, z) <= 1.81 + r) boundary = shore;
+    if (boundary)
+      return {
+        x: boundary(x + 0.01, z) - boundary(x - 0.01, z),
+        z: boundary(x, z + 0.01) - boundary(x, z - 0.01),
+      };
+    if (grade(x, z) > 1.18)
+      return { x: grade(x - 0.05, z) - grade(x + 0.05, z), z: grade(x, z - 0.05) - grade(x, z + 0.05) };
+    return null;
+  }
   function boom(x, y, z, dx, dy, dz, length) {
-    for (let t = 0.2; t < length + 0.12; t += 0.12) {
+    function free(t) {
       const a = x + t * dx,
         b = z + t * dz,
         h = y + t * dy;
-      if (height(a, b) > h - 0.23 || !clear(a, b, 0.14, h - 0.1)) return max(0.14, t - 0.15);
+      return terrain.floor(a, b) < h - 0.23 && clear(a, b, 0.22, h - 0.19);
+    }
+    for (let t = 0.12; t < length + 0.12; t += 0.12) {
+      if (free(min(t, length))) continue;
+      let near = t - 0.12,
+        far = min(t, length);
+      for (let i = 0; i < 5; i++) {
+        const mid = (near + far) * 0.5;
+        if (free(mid)) near = mid;
+        else far = mid;
+      }
+      return max(0.08, near - 0.025);
     }
     return length;
   }
@@ -125,6 +178,20 @@ function makeTrail() {
     }
     return [];
   }
-  return { height, shore, walls, obstacles, walkable, pathDistance, direct, route, boom };
+  const terrain = {
+    height,
+    floor: height,
+    shore,
+    walls,
+    obstacles,
+    clear,
+    normal,
+    walkable,
+    pathDistance,
+    direct,
+    route,
+    boom,
+  };
+  return terrain;
 }
 if (typeof module !== 'undefined') module.exports = makeTrail;

@@ -185,7 +185,8 @@ window.makeCoast = function makeCoast(scene, trail, load) {
     new T.MeshStandardMaterial({ map: cliff, normalMap: cliffN, roughness: 0.97 }),
     1000,
   );
-  const dummy = new T.Object3D();
+  const dummy = new T.Object3D(),
+    stoneVertex = new T.Vector3();
   let count = 0;
   for (let i = 0; i < 4600 && count < 1000; i++) {
     const x = random() * 64 - 30,
@@ -205,7 +206,14 @@ window.makeCoast = function makeCoast(scene, trail, load) {
     dummy.updateMatrix();
     rocks.setMatrixAt(count, dummy.matrix);
     rocks.setColorAt(count++, new T.Color(0.51, 0.6, 0.68).multiplyScalar(0.45 + random() * 0.7));
-    if (r > 0.32) obstacles.push({ x, z, r: r * 0.9, top: y + h });
+    if (r > 0.32) {
+      // Tilt and deformation change the highest point. Measure it once so
+      // the boots and camera clear the rendered rock, not an unrotated sphere.
+      let top = -Infinity;
+      for (let j = 0; j < vertices.count; j++)
+        top = Math.max(top, stoneVertex.fromBufferAttribute(vertices, j).applyMatrix4(dummy.matrix).y);
+      obstacles.push({ x, z, r: r * 0.9, top });
+    }
   }
   rocks.count = count;
   rocks.castShadow = rocks.receiveShadow = true;

@@ -6,6 +6,47 @@ function makeRide(player, trail, available = true) {
   const close = (radius = 2.1) => distance(player, horse) <= radius && trail.direct(player, horse);
   const horseGround = (x, z) => trail.walkable(x, z, 0.47);
 
+  // Check the chest and haunches as well as the saddle when turning in
+  // tight spaces. Unlike a centre-only circle this also catches side swipes.
+  function fits(x, z, angle) {
+    const sx = Math.sin(angle),
+      sz = Math.cos(angle);
+    return (
+      horseGround(x, z) &&
+      trail.clear(x + sx * 0.71, z + sz * 0.71, 0.34) &&
+      trail.clear(x - sx * 0.61, z - sz * 0.61, 0.36)
+    );
+  }
+  function wideRoute(from, x, z) {
+    // A valid standing pose beside a post may have no room to pivot. Walk
+    // straight out of the tight spot first, checking the entire horse.
+    let start = from;
+    if (from.mounted && !trail.clear(from.x, from.z, 1.06)) {
+      for (let i = 1; i <= 15; i++) {
+        const a = from.x + Math.sin(from.angle) * i * 0.1;
+        const b = from.z + Math.cos(from.angle) * i * 0.1;
+        if (!fits(a, b, from.angle)) break;
+        if (trail.clear(a, b, 1.06)) {
+          start = { x: a, z: b };
+          break;
+        }
+      }
+    }
+    // Keep a full turning circle through every bend. Taper only at an
+    // endpoint already in a confined space, never merely because it is near.
+    const tightStart = !trail.walkable(start.x, start.z, 1.06);
+    const tightEnd = !trail.walkable(x, z, 1.06);
+    const allowed = (a, b) => {
+      let radius = 1.06;
+      if (tightStart) radius = Math.min(radius, 0.47 + 0.28 * Math.hypot(a - start.x, b - start.z));
+      if (tightEnd) radius = Math.min(radius, 0.47 + 0.28 * Math.hypot(a - x, b - z));
+      return trail.walkable(a, b, radius);
+    };
+    const path = trail.route(start.x, start.z, x, z, allowed);
+    if (path.length && start !== from) path.unshift(start);
+    return path;
+  }
+
   // A capsule along the horse's spine. The radius includes the walker's shoulders.
   // Return the nearest point on the axis so glancing hits slide along the flank.
   function overlap(x, z, body, radius = 0.79) {
@@ -24,7 +65,8 @@ function makeRide(player, trail, available = true) {
   // (more than the 6.4 mm tangent gap) but allow a start already against the horse.
   const avoids = (x, z, body, from) => (x === from.x && z === from.z) || !overlap(x, z, body, 0.8);
   function route(x, z) {
-    if (player.mounted || !available) return trail.route(player.x, player.z, x, z, walkable);
+    if (player.mounted) return wideRoute(player, x, z);
+    if (!available) return trail.route(player.x, player.z, x, z, walkable);
     const allowed = (a, b) => avoids(a, b, horse, player) && trail.walkable(a, b);
     // A stop can be occupied by the horse. Approach its side instead of its centre.
     if (!avoids(x, z, horse, player)) return beside(horse, player, allowed);
@@ -32,6 +74,7 @@ function makeRide(player, trail, available = true) {
   }
   function reset() {
     player.mounted = false;
+    horse.bank = 0;
     path = [];
     // Keep the horse in sight at the shoulder of the downhill track.
     for (const [x, z] of [
@@ -55,7 +98,8 @@ function makeRide(player, trail, available = true) {
         z = body.z + Math.cos(a) * 1.35;
       if (from === player && overlap(x, z, horse)) continue;
       if (!trail.direct(body, { x, z })) continue;
-      const route = trail.route(from.x, from.z, x, z, allowed);
+      const route =
+        allowed === horseGround ? wideRoute(from, x, z) : trail.route(from.x, from.z, x, z, allowed);
       if (route.length && (from !== body || route.length === 1)) return route;
     }
     return [];
@@ -76,12 +120,12 @@ function makeRide(player, trail, available = true) {
     if (!path.length) path = trail.route(horse.x, horse.z, player.x, player.z, horseGround);
   }
   function interact() {
-    if (player.h || player.v) return 'airborne';
+    if (player.h || player.v || player.jump?.stage === 'load') return 'airborne';
     if (player.mounted) {
       const spot = beside(player, player)[0];
       if (!spot) return 'blocked';
       Object.assign(player, spot, { speed: 0, mounted: false });
-      horse.speed = 0;
+      horse.speed = horse.bank = 0;
       return 'dismounted';
     }
     if (!close()) {
@@ -94,10 +138,11 @@ function makeRide(player, trail, available = true) {
   }
   function step(dt) {
     if (player.mounted) {
-      const { x, z, angle, speed } = player;
-      Object.assign(horse, { x, z, angle, speed });
+      const { x, z, angle, speed, bank } = player;
+      Object.assign(horse, { x, z, angle, speed, bank });
       return;
     }
+    const previousSpeed = horse.speed;
     horse.speed = 0;
     if (!path.length) return;
     repath -= dt;
@@ -107,7 +152,12 @@ function makeRide(player, trail, available = true) {
     const p = path[0],
       d = distance(horse, p);
     const turn = Math.atan2(p.x - horse.x, p.z - horse.z) - horse.angle;
-    const speed = Math.min(6.5, distance(horse, player) * 1.32);
+    const speed = Math.min(
+      sidestep ? 1.55 : 6.5,
+      previousSpeed + dt * 9,
+      distance(horse, player) * 1.55,
+      Math.sqrt(18 * d) + 0.32,
+    );
     const ratio = Math.min(1, (speed * dt) / Math.max(d, 1e-6));
     const next = {
       angle: sidestep
@@ -118,6 +168,15 @@ function makeRide(player, trail, available = true) {
       speed,
     };
     // Test both the turn and translation before committing the horse's pose.
+    if (!fits(next.x, next.z, next.angle) && fits(horse.x, horse.z, horse.angle)) {
+      // At a tight shoulder the horse can sidestep without swinging its rump
+      // into a post. Never accept a pose that clips a tree or wall.
+      next.angle = horse.angle;
+      if (!fits(next.x, next.z, next.angle)) {
+        path = [];
+        return;
+      }
+    }
     if (overlap(player.x, player.z, next)) {
       if (!sidestep && !close()) approach(true);
       else path = [];
@@ -130,11 +189,15 @@ function makeRide(player, trail, available = true) {
   return {
     horse,
     walkable,
+    fits,
     contact,
     route,
     reset,
     interact,
     step,
+    get approaching() {
+      return path.length > 0;
+    },
     get action() {
       if (player.mounted) return 'Dismount';
       if (close()) return 'Mount';

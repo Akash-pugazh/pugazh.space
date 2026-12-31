@@ -125,7 +125,7 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
     rustle(680, 0.31, 0.25, 0, 5);
     rustle(3900, 0.09, 0.11, 0.075, 7);
   };
-  function cue(id) {
+  function cue(id, strength = 1, surface = 'gravel') {
     if (!active()) return;
     if (id === 'called') {
       // The rider raises the hand before blowing the whistle.
@@ -147,8 +147,14 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
       tack();
       play('snort', 0.23, vary(), 0.15, 0.18);
       if (id === 'dismounted') play('gravel2', 0.4, 0.92, -0.12, 0.12);
-    } else if (id === 'land') play('gravel3', 0.45, 0.78);
-    else if (id === 'solved') {
+    } else if (id === 'launch') {
+      play(`${surface}1`, 0.2 + strength * 0.08, 1.15);
+      rustle(1250, 0.23, 0.105);
+    } else if (id === 'land') {
+      play(`${surface}3`, 0.39 * strength, 0.85, -0.09);
+      play(`${surface}2`, 0.23 * strength, 0.93, 0.12, 0.048);
+      rustle(240, 0.17, 0.21 * strength);
+    } else if (id === 'solved') {
       rustle(650, 0.14, 0.31);
       rustle(3200, 0.18, 0.13, 0.09, 5);
     } else if (id === 'failure') rustle(275, 0.24, 0.33);
@@ -183,6 +189,7 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
     if (
       !mounted &&
       !h &&
+      player.jump?.stage === 'ground' &&
       speed > 0.4 &&
       (passed(bootPrev, bootPhase, 0.05) || passed(bootPrev, bootPhase, 0.55))
     ) {

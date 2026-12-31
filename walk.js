@@ -6,6 +6,9 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
   const player = { x: 0, z: 18, speed: 0, angle: Math.PI, h: 0, v: 0, whistle: 0 };
   const ride = window.makeRide(player, trail, bay.hasHorse);
   player.horse = ride.horse;
+  const motion = window.makeMotion(player, trail, ride, (event, strength) =>
+    soundscape.cue(event, strength, trail.pathDistance(player.x, player.z) < 1.22 ? 'gravel' : 'grass'),
+  );
   let rideTimer,
     touchTimer,
     steeringYaw,
@@ -35,7 +38,9 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     drag = thumb = null;
     dx = dz = 0;
     stick.hidden = true;
-    player.speed = player.whistle = 0;
+    last = performance.now();
+    motion.stop();
+    player.whistle = 0;
     cancel();
   }
   function cancel() {
@@ -46,6 +51,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     cancel();
     release();
     Object.assign(player, { x: 0, z: 18, angle: Math.PI, h: 0, v: 0 });
+    motion.stop();
     ride.reset();
     orbitHold = 0;
     bay.reset(player);
@@ -66,7 +72,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
   function horseAction(call = false) {
     if (!bay.hasHorse || dialog.open || canvas.hidden) return;
     if (call) {
-      if (player.mounted || player.h || player.v || player.whistle) return;
+      if (player.mounted || player.jump.stage !== 'ground' || player.whistle) return;
       player.whistle = 0.96;
       soundscape.cue('called');
       // Calling an already nearby horse is still a whistle, never a mount.
@@ -77,6 +83,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     if (action === 'blocked') toast('Move onto open ground.');
     if (action === 'mounted' || action === 'dismounted') {
       player.whistle = 0;
+      motion.stop();
       cancel();
       steeringYaw = undefined;
       orbitHold = 0;
@@ -85,10 +92,13 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     hud();
   }
   function jump() {
-    if (!player.mounted && player.h === 0 && !dialog.open) player.v = 4.4;
+    if (!dialog.open && !canvas.hidden) motion.jump();
   }
   $('#camera').onclick = bay.cycle;
-  $('#cancel-route').onclick = cancel;
+  $('#cancel-route').onclick = () => {
+    cancel();
+    motion.stop();
+  };
   $('#jump-key').onclick = jump;
   $('#near').onclick = () => {
     if (nearby) show(nearby);
@@ -204,28 +214,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     }
   };
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
-  function slide(x, z) {
-    const flank = ride.contact(x, z);
-    const radius = player.mounted ? 0.47 : 0.29;
-    const obstacle = flank || trail.obstacles.find((o) => Math.hypot(x - o.x, z - o.z) < o.r + radius);
-    if (obstacle) {
-      // Project movement onto the tangent of the obstacle or the horse's flank.
-      const nx = (flank ? x : player.x) - obstacle.x,
-        nz = (flank ? z : player.z) - obstacle.z;
-      const tangent = ((z - player.z) * nx - (x - player.x) * nz) / (nx * nx + nz * nz);
-      const a = player.x - nz * tangent,
-        b = player.z + nx * tangent;
-      if (Math.abs(tangent) > 0.0001 && ride.walkable(a, b)) {
-        player.x = a;
-        player.z = b;
-        return;
-      }
-    }
-    if (Math.abs(x - player.x) > 1e-6 && ride.walkable(x, player.z)) player.x = x;
-    else if (Math.abs(z - player.z) > 1e-6 && ride.walkable(player.x, z)) player.z = z;
-    else player.speed = 0;
-  }
-  function step(dt) {
+  function intent() {
+    if (dialog.open) return null;
     const sx = held('d', 'arrowright') - held('a', 'arrowleft') + dx;
     const sz = held('s', 'arrowdown') - held('w', 'arrowup') + dz;
     // Lock the movement axes for a held input. Otherwise following a strafe
@@ -245,48 +235,29 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
         if (!route.length) {
           const key = destination;
           cancel();
+          motion.stop();
           if (key) show(key);
         }
-        return;
+        return null;
       }
     } else vx = vz = 0;
-    const len = Math.hypot(vx, vz);
-    const sprint = keys.has('shift') || Math.hypot(dx, dz) > 0.9;
-    let speed = 0;
-    if (len && player.mounted && sprint) speed = 8.2;
-    else if (len && player.mounted) speed = route.length ? 6.6 : 4.4;
-    else if (len && sprint) speed = 4.8;
-    else if (len) speed = route.length ? 2.65 : 1.7;
-    player.speed += (speed - player.speed) * (1 - Math.exp(-dt * 11));
-    if (len) {
-      const turn = Math.atan2(vx, vz) - player.angle;
-      player.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 16));
-      const dist = Math.min(player.speed * dt, len),
-        x = player.x + (vx / len) * dist,
-        z = player.z + (vz / len) * dist;
-      if (ride.walkable(x, z)) {
-        player.x = x;
-        player.z = z;
-      } else if (route.length && ride.contact(x, z)) {
-        // A previously clear path can change while the horse is coming to us.
-        const blocked = route[0];
-        travel(pin.x, pin.z, destination);
-        if (route[0]?.x === blocked.x && route[0].z === blocked.z) {
-          cancel();
-          toast('Path blocked. Choose a closer spot.');
-        }
-      } else if (route.length) {
-        cancel();
-        toast('Path blocked. Choose a closer spot.');
-      } else slide(x, z);
+    const stick = Math.hypot(dx, dz);
+    return {
+      x: vx,
+      z: vz,
+      route: route.length > 0,
+      sprint: keys.has('shift') || stick > 0.9,
+      pace: stick > 0.09 ? Math.min(1, 0.3 + stick) : 1,
+    };
+  }
+  function obstructed({ x, z }) {
+    if (pin && ride.contact(x, z)) {
+      const blocked = route[0];
+      travel(pin.x, pin.z, destination);
+      if (blocked.x !== route[0]?.x || blocked.z !== route[0]?.z) return;
     }
-    const airborne = player.h > 0;
-    player.v -= dt * 12;
-    player.h = Math.max(0, player.h + player.v * dt);
-    if (!player.h) {
-      player.v = 0;
-      if (airborne) soundscape.cue('land');
-    }
+    cancel();
+    toast('Path blocked. Choose a closer spot.');
   }
   function hud() {
     const dist = (s) => Math.hypot(s.x - player.x, s.z - player.z);
@@ -308,11 +279,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     const dt = Math.max(0, Math.min(0.1, (now - last) * 0.001));
     last = now;
     if (document.hidden || dialog.open || canvas.hidden) return;
-    const n = Math.ceil(dt / 0.024);
-    for (let i = 0; i < n && !dialog.open; i++) {
-      step(dt / n);
-      ride.step(dt / n);
-    }
+    motion.advance(dt, intent, obstructed);
     player.whistle = Math.max(0, player.whistle - dt);
     orbitHold = Math.max(0, orbitHold - dt);
     if (!drag && !orbitHold && player.speed > 0.15) bay.follow(player.angle, dt);

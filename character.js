@@ -32,12 +32,10 @@ window.loadExplorer = async function loadExplorer() {
     }
 
     const stride = T.MathUtils.smoothstep(speed, 1.65, 4.8);
-    moving = T.MathUtils.damp(moving, airborne ? 1 : T.MathUtils.smoothstep(speed, 0, 1.65), 16, dt);
-    sprinting = T.MathUtils.damp(sprinting, airborne ? Math.max(stride, 0.65) : stride, 12, dt);
-    if (airborne) {
-      // Ease into the nearer flight pose instead of cycling the feet in midair.
-      phase = T.MathUtils.damp(phase, phase < 0.5 ? 0.25 : 0.75, 12, dt);
-    } else {
+    // Jump motion is articulated after the mixer, not a held running frame.
+    moving = T.MathUtils.damp(moving, airborne ? 0 : T.MathUtils.smoothstep(speed, 0, 1.65), 16, dt);
+    sprinting = T.MathUtils.damp(sprinting, stride, 12, dt);
+    if (!airborne) {
       const metresPerCycle = T.MathUtils.lerp(1.78, 3.15, sprinting);
       phase = (phase + (dt * speed) / metresPerCycle) % 1;
     }

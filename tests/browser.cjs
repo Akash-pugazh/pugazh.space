@@ -59,9 +59,21 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
       const nav = page.locator('nav[aria-label="Portfolio"]');
       const guide = async (key) => {
         await nav.locator('[data-show="menu"]').click();
+        assert.equal(
+          await page.locator('dialog [data-show="problems"],dialog [data-show="bench"]').count(),
+          0,
+          'activity shortcuts must not be in the field guide',
+        );
+        if (key === 'bench' || key === 'problems') await page.locator('dialog [data-show="lab"]').click();
         await page.locator(`dialog [data-show="${key}"]`).click();
       };
       assert.equal(await nav.locator('button').count(), 1);
+      await guide('about');
+      const bio = await page.locator('#inside').innerText();
+      assert.match(bio, /edit videos in Adobe Premiere Pro\./);
+      assert.doesNotMatch(bio, /DaVinci Resolve/i);
+      assert.equal(await page.locator('dialog a[href="2026/"]').count(), 1);
+      await page.keyboard.press('Escape');
       await guide('projects');
       assert.equal(await page.locator('.project-entry').count(), 5);
       assert.match(await page.locator('.project-entry').first().innerText(), /Open Downloader/i);
@@ -72,8 +84,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
       await page.locator('dialog [data-show="mail"]').click();
       assert.equal(await page.locator('dialog a[href^="mailto:"]').count(), 1);
       await page.keyboard.press('Escape');
-      await nav.locator('[data-show="menu"]').click();
-      await page.locator('dialog [data-show="bench"]').click();
+      await guide('bench');
       await page.getByRole('button', { name: 'Clear frame' }).click();
       await page.getByRole('button', { name: 'ROW2 COM5', exact: true }).click();
       const wire = page.locator('#payload');

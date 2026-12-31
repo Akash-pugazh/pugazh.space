@@ -39,6 +39,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     T.DefaultLoadingManager.onLoad = resolve;
   });
   const coast = makeCoast(scene, trail, load);
+  trail.floor = coast.floor;
   const buildings = makeLandmarks(scene, trail.height);
   const plants = makeVegetation(scene, trail.height, coast.clearance);
   trail.obstacles.push(...plants.trees);
@@ -117,7 +118,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     const roll = T.MathUtils.clamp(Math.atan2(across, 1.48), -0.16, 0.16);
     const y = coast.floor(x, z);
     horse.root.position.set(x, (fore + aft + 2 * y) / 4, z);
-    horse.root.rotation.set(-rise, angle, roll, 'YXZ');
+    horse.root.rotation.set(-rise, angle, roll + (quiet ? 0 : body.bank || 0), 'YXZ');
     hooves.restore();
     horse.update(dt, body.speed, quiet);
     hooves.apply(coast.floor, dt);
@@ -133,7 +134,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     slope = 0,
     lead = 0;
   let time = 0,
-    ground = trail.height(0, 18),
+    ground = coast.floor(0, 18),
     quality = 1,
     slow = 0;
   function resize() {
@@ -159,11 +160,11 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     const smooth = quiet ? 1 : 1 - Math.exp(-dt * 10);
     ground += (floor - ground) * smooth;
     actor.root.position.set(x, floor + h, z);
-    actor.root.rotation.y = player.angle;
+    actor.root.rotation.set(0, player.angle, quiet ? 0 : player.bank || 0, 'YXZ');
     const riding = player.mounted && !!horse;
     boots.restore();
-    actor.update(dt, speed, h > 0.04, quiet, riding);
-    boots.apply(riding ? null : coast.floor, dt, h, player.whistle);
+    actor.update(dt, speed, player.jump?.stage === 'air' || h > 0.04, quiet, riding);
+    boots.apply(riding ? null : coast.floor, dt, h, player.whistle, player.jump);
     if (horse) positionHorse(player.horse, dt, quiet);
     if (riding) {
       actor.root.position
@@ -203,9 +204,14 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     const forward = Math.cos(angle + pan),
       side = Math.sin(angle + pan);
     const shoulder = shot || portrait ? 0.08 : 0.43;
+    const jump = player.jump;
+    const landing =
+      quiet || jump?.stage !== 'land'
+        ? 0
+        : 0.055 * jump.impact * Math.sin((Math.PI * jump.age) / jump.duration) ** 2;
     look.set(
       x + forward * shoulder + lead * Math.sin(player.angle),
-      ground + (shot ? 1.18 : 1.37) + saddle * 0.58 + h * 0.48,
+      ground + (shot ? 1.18 : 1.37) + saddle * 0.58 + h * 0.39 - landing,
       z - side * shoulder + lead * Math.cos(player.angle),
     );
     const len = trail.boom(
