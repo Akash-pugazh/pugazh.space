@@ -27,12 +27,12 @@ window.loadHorse = async function loadHorse() {
     trotting = 0,
     cantering = 0;
 
-  function update(dt, speed, reduced) {
+  function update(dt, speed, reduced, backing = false) {
     moving = damp(moving, smoothstep(speed, 0, 1.4), 14, dt);
     trotting = damp(trotting, smoothstep(speed, 2.3, 4.5), 12, dt);
     cantering = damp(cantering, smoothstep(speed, 5.2, 7.6), 12, dt);
     const stride = lerp(lerp(1.66, 2.8, trotting), 4.55, cantering);
-    phase = (phase + (dt * speed) / stride) % 1;
+    phase = (1 + phase + (dt * speed * (backing ? -1 : 1)) / stride) % 1;
     idle.paused = reduced;
     idle.weight = 1 - moving;
     walk.weight = moving * (1 - trotting);

@@ -21,7 +21,7 @@ window.loadExplorer = async function loadExplorer() {
     moving = 0,
     sprinting = 0;
 
-  function update(dt, speed, airborne, reduced, mounted = false) {
+  function update(dt, speed, airborne, reduced, mounted = false, backing = false) {
     ride.weight = mounted ? 1 : 0;
     ride.paused = !mounted || reduced;
     if (mounted) {
@@ -37,7 +37,7 @@ window.loadExplorer = async function loadExplorer() {
     sprinting = T.MathUtils.damp(sprinting, stride, 12, dt);
     if (!airborne) {
       const metresPerCycle = T.MathUtils.lerp(1.78, 3.15, sprinting);
-      phase = (phase + (dt * speed) / metresPerCycle) % 1;
+      phase = (1 + phase + (dt * speed * (backing ? -1 : 1)) / metresPerCycle) % 1;
     }
     idle.paused = reduced;
     idle.weight = 1 - moving;

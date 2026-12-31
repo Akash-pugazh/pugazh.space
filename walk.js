@@ -11,14 +11,14 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
   );
   let rideTimer,
     touchTimer,
-    steeringYaw,
-    orbitHold = 0;
+    orbitHold = 0,
+    lastSteer = 0,
+    lastForward = 0;
   const holdMs = 480;
   function clearInput() {
     clearTimeout(rideTimer);
     clearTimeout(touchTimer);
     rideTimer = touchTimer = undefined;
-    steeringYaw = undefined;
   }
   const keys = new Set(),
     stick = $('#stick');
@@ -36,7 +36,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     clearInput();
     keys.clear();
     drag = thumb = null;
-    dx = dz = 0;
+    dx = dz = lastSteer = lastForward = 0;
     stick.hidden = true;
     last = performance.now();
     motion.stop();
@@ -85,8 +85,8 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
       player.whistle = 0;
       motion.stop();
       cancel();
-      steeringYaw = undefined;
       orbitHold = 0;
+      bay.chase();
       bay.follow(player.angle, 1);
     }
     hud();
@@ -120,7 +120,10 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
       }, holdMs);
     }
     if (key === 'v') bay.cycle();
-    if (key === 'r') bay.reset(player);
+    if (key === 'r') {
+      orbitHold = 0;
+      bay.reset(player);
+    }
     if (key === 'e' && nearby) show(nearby);
     if (key === 'm') show('map');
     if (key === 'p') show('projects');
@@ -181,8 +184,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
       drag.y = e.clientY;
       if (drag.delta > 5) {
         bay.orbit(x, y);
-        orbitHold = 1.15;
-        steeringYaw = undefined;
+        orbitHold = 0.85;
       }
     }
   };
@@ -210,45 +212,42 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     }
     if (drag?.id === e.pointerId) {
       clearTimeout(touchTimer);
+      if (drag.delta > 5) orbitHold = 0.85;
       drag = null;
     }
   };
   const held = (a, b) => Number(keys.has(a) || keys.has(b));
+  function axis(value) {
+    // Ignore thumb wobble separately on each axis. Pushing straight ahead
+    // should stay straight even when the finger is a few pixels off centre.
+    return Math.sign(value) * Math.min(1, Math.max(0, (Math.abs(value) - 0.13) / 0.87));
+  }
   function intent() {
     if (dialog.open) return null;
-    const sx = held('d', 'arrowright') - held('a', 'arrowleft') + dx;
-    const sz = held('s', 'arrowdown') - held('w', 'arrowup') + dz;
-    // Lock the movement axes for a held input. Otherwise following a strafe
-    // rotates the movement vector again on every frame and sends it in circles.
-    const moving = Math.hypot(sx, sz) > 0.09;
-    if (!moving || orbitHold > 0) steeringYaw = undefined;
-    if (moving) steeringYaw ??= bay.yaw;
-    const yaw = steeringYaw ?? bay.yaw;
-    let vx = sx * Math.cos(yaw) + sz * Math.sin(yaw);
-    let vz = sz * Math.cos(yaw) - sx * Math.sin(yaw);
-    if (moving) cancel();
+    const steer = axis(held('d', 'arrowright') - held('a', 'arrowleft') + dx);
+    const forward = axis(held('w', 'arrowup') - held('s', 'arrowdown') - dz);
+    // Let an explicit V selection last through the current input. A new
+    // direction returns to the familiar chase view, even on a touch stick.
+    const turning = Math.sign(steer),
+      moving = Math.sign(forward);
+    if ((turning && turning !== lastSteer) || (moving && moving !== lastForward)) bay.chase();
+    lastSteer = turning;
+    lastForward = moving;
+    if (steer || forward) cancel();
     else if (route.length) {
-      vx = route[0].x - player.x;
-      vz = route[0].z - player.z;
-      if (Math.hypot(vx, vz) < 0.001) {
-        route.shift();
-        if (!route.length) {
-          const key = destination;
-          cancel();
-          motion.stop();
-          if (key) show(key);
-        }
-        return null;
+      const x = route[0].x - player.x,
+        z = route[0].z - player.z;
+      if (Math.hypot(x, z) >= 0.001) return { x, z, route: true, sprint: keys.has('shift') };
+      route.shift();
+      if (!route.length) {
+        const key = destination;
+        cancel();
+        motion.stop();
+        if (key) show(key);
       }
-    } else vx = vz = 0;
-    const stick = Math.hypot(dx, dz);
-    return {
-      x: vx,
-      z: vz,
-      route: route.length > 0,
-      sprint: keys.has('shift') || stick > 0.9,
-      pace: stick > 0.09 ? Math.min(1, 0.3 + stick) : 1,
-    };
+      return null;
+    }
+    return { steer, forward, sprint: keys.has('shift') || Math.hypot(dx, dz) > 0.9 };
   }
   function obstructed({ x, z }) {
     if (pin && ride.contact(x, z)) {
@@ -282,7 +281,7 @@ window.startWalk = function startWalk(bay, trail, sites, show, soundscape) {
     motion.advance(dt, intent, obstructed);
     player.whistle = Math.max(0, player.whistle - dt);
     orbitHold = Math.max(0, orbitHold - dt);
-    if (!drag && !orbitHold && player.speed > 0.15) bay.follow(player.angle, dt);
+    if (!drag && !orbitHold) bay.follow(player.angle, dt);
     bay.draw(player, dt);
     soundscape.tick(player, trail, bay.yaw, dt, bay.bootPhase, bay.hoofPhase);
     hud();

@@ -180,7 +180,10 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
     lastStep = bootPhase;
     lastHoof = hoofPhase;
     if (!active() || !dt || dialog.open) return;
-    const passed = (a, b, t) => (a > b ? t > a || t <= b : t > a && t <= b);
+    const passed = (a, b, t, reverse) => {
+      if (reverse) [a, b] = [b, a];
+      return a > b ? t > a || t <= b : t > a && t <= b;
+    };
     const { horse, x, z, speed, mounted, h } = player;
     const d = Math.hypot(horse.x - x, horse.z - z);
     const horsePan =
@@ -190,8 +193,8 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
       !mounted &&
       !h &&
       player.jump?.stage === 'ground' &&
-      speed > 0.4 &&
-      (passed(bootPrev, bootPhase, 0.05) || passed(bootPrev, bootPhase, 0.55))
+      Math.max(speed, player.pivot || 0) > 0.4 &&
+      (passed(bootPrev, bootPhase, 0.05, player.backing) || passed(bootPrev, bootPhase, 0.55, player.backing))
     ) {
       const surface = trail.pathDistance(x, z) < 1.22 ? 'gravel' : 'grass';
       play(
@@ -201,12 +204,12 @@ window.makeSoundscape = function makeSoundscape(button, dialog) {
         bootPhase > 0.5 ? 0.12 : -0.12,
       );
     }
-    if (hoofPhase !== undefined && horse.speed > 0.25) {
+    if (hoofPhase !== undefined && Math.max(horse.speed, horse.pivot || 0) > 0.25) {
       let beats = [0, 0.25, 0.5, 0.75];
       if (horse.speed > 5.4) beats = [0, 0.18, 0.4];
       else if (horse.speed > 2.65) beats = [0, 0.5];
       for (const beat of beats)
-        if (passed(hoofPrev, hoofPhase, beat)) {
+        if (passed(hoofPrev, hoofPhase, beat, horse.backing)) {
           play(`hoof${(++variant % 4) + 1}`, 0.49 * fade, vary() * 0.85, horsePan);
           if (beats.length === 2)
             play(`hoof${((variant + 1) % 4) + 1}`, 0.26 * fade, vary(), horsePan, 0.047);

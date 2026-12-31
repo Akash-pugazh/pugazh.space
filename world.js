@@ -99,7 +99,6 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     { name: 'reverse', turn: Math.PI - 0.22, pitch: 0.09, length: 5.8, fov: 40 },
   ];
   let shot = 0,
-    pan = 0,
     fov = 52,
     saddle = 0;
   function select(i) {
@@ -120,7 +119,7 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     horse.root.position.set(x, (fore + aft + 2 * y) / 4, z);
     horse.root.rotation.set(-rise, angle, roll + (quiet ? 0 : body.bank || 0), 'YXZ');
     hooves.restore();
-    horse.update(dt, body.speed, quiet);
+    horse.update(dt, Math.max(body.speed, body.pivot || 0), quiet, body.backing);
     hooves.apply(coast.floor, dt);
     horseShadow.position.set(x, y + 0.04, z);
     horseShadow.quaternion.copy(horse.root.quaternion);
@@ -163,7 +162,14 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     actor.root.rotation.set(0, player.angle, quiet ? 0 : player.bank || 0, 'YXZ');
     const riding = player.mounted && !!horse;
     boots.restore();
-    actor.update(dt, speed, player.jump?.stage === 'air' || h > 0.04, quiet, riding);
+    actor.update(
+      dt,
+      Math.max(speed, player.pivot || 0),
+      player.jump?.stage === 'air' || h > 0.04,
+      quiet,
+      riding,
+      player.backing,
+    );
     boots.apply(riding ? null : coast.floor, dt, h, player.whistle, player.jump);
     if (horse) positionHorse(player.horse, dt, quiet);
     if (riding) {
@@ -186,14 +192,17 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     plants.update(time);
     buildings.update(time);
     field(time);
-    angle += (yaw - angle) * smooth;
     const preset = shots[shot],
       portrait = camera.aspect < 0.84;
     // Off-axis shots change the lens, not the movement coordinate frame.
     const ease = quiet ? 1 : 1 - Math.exp(-dt * 3.4);
     saddle += (Number(riding) - saddle) * smooth;
-    const turn = preset.turn - pan;
-    pan += Math.atan2(Math.sin(turn), Math.cos(turn)) * ease;
+    // Follow in a single pass, including the last few degrees after a stop.
+    // Choose the short arc across ±π and limit the sweep after a free look.
+    const turn = yaw + preset.turn - angle;
+    const error = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const follow = 1 - Math.exp(-dt * (shot ? 4.5 : 10));
+    angle += quiet ? error : T.MathUtils.clamp(error * follow, -4.8 * dt, 4.8 * dt);
     const pace = quiet ? 0 : Math.min(1, speed / 7);
     const aheadX = x + Math.sin(player.angle) * 2.8,
       aheadZ = z + Math.cos(player.angle) * 2.8;
@@ -201,8 +210,8 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     slope += ((quiet || shot ? 0 : T.MathUtils.clamp(grade * 0.48, -0.1, 0.27)) - slope) * ease;
     lead += (pace * (shot ? 0.28 : 0.82) - lead) * ease;
     lift += ((shot ? preset.pitch : pitch + slope) - lift) * (shot ? ease : smooth);
-    const forward = Math.cos(angle + pan),
-      side = Math.sin(angle + pan);
+    const forward = Math.cos(angle),
+      side = Math.sin(angle);
     const shoulder = shot || portrait ? 0.08 : 0.43;
     const jump = player.jump;
     const landing =
@@ -254,9 +263,11 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
     get yaw() {
       return angle;
     },
+    chase() {
+      if (shot) select(0);
+    },
     reset(player) {
       select(0);
-      pan = 0;
       slope = lead = 0;
       angle = yaw = player.angle - Math.PI;
       pitch = lift = 0.13;
@@ -264,14 +275,17 @@ window.makeBay = async function makeBay(canvas, trail, reduced, sites) {
       ground = coast.floor(player.x, player.z);
     },
     follow(heading, dt) {
-      const turn = heading - Math.PI - yaw;
-      pitch += (0.13 - pitch) * (1 - Math.exp(-dt * 1.8));
-      yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 3.2));
+      yaw = heading - Math.PI;
+      pitch += (0.13 - pitch) * (1 - Math.exp(-dt * 5));
     },
     orbit(dx, dy) {
+      if (shot) {
+        yaw = angle;
+        pitch = lift;
+        select(0);
+      }
       yaw -= dx * 0.005;
       pitch = T.MathUtils.clamp(pitch + dy * 0.004, -0.26, 0.98);
-      if (shot) select(0);
     },
     zoom(delta) {
       distance = T.MathUtils.clamp(distance + delta * 0.006, 2.25, 8);

@@ -4,8 +4,8 @@ const makeTrail = require('../trail');
 const makeRide = require('../ride');
 const makeMotion = require('../motion');
 
-const sprint = { x: 0, z: -1, sprint: true };
-const still = { x: 0, z: 0 };
+const sprint = { forward: 1, sprint: true };
+const still = { forward: 0 };
 function setup(grade = 0) {
   const trail = makeTrail();
   trail.floor = (_x, z) => 10 + (18 - z) * grade;
@@ -54,7 +54,7 @@ test('airborne feet follow a world-space parabola and carry momentum after input
     const y = trail.floor(p.x, p.z) + p.h,
       v = p.v,
       z = p.z;
-    for (let i = 0; i < 24; i++) tick(i < 12 ? still : { x: 0, z: 1 });
+    for (let i = 0; i < 24; i++) tick(i < 12 ? still : { forward: -1 });
     assert.ok(z - p.z > 0.57, `air brake or instant turn: ${z - p.z}`);
     assert.ok(Math.abs(trail.floor(p.x, p.z) + p.h - (y + v * 0.2 - (9.81 * 0.2 * 0.2) / 2)) < 1e-6);
     for (let i = 0; i < 150; i++) tick();
@@ -69,7 +69,7 @@ test('turning back in flight cannot spin a running jump away from its momentum',
   motion.jump();
   for (let i = 0; i < 15; i++) tick(sprint);
   const launch = p.z;
-  for (let i = 0; i < 48; i++) tick({ x: 0, z: 1 });
+  for (let i = 0; i < 48; i++) tick({ forward: -1, steer: 1 });
   assert.ok(p.h > 0 && p.z < launch - 1.5);
   assert.ok(Math.abs(p.angle - Math.PI) < 0.5, 'facing backwards while still travelling forwards');
 });
@@ -156,13 +156,54 @@ test('glancing contact preserves tangent velocity and a second obstacle stops th
   assert.ok(p.x < -0.48);
 });
 
+test('steering changes heading, then forward keeps that course at every frame rate', () => {
+  for (const mounted of [false, true]) {
+    const results = [];
+    for (const fps of [30, 60, 120]) {
+      const { p, tick } = setup();
+      p.mounted = mounted;
+      for (let i = 0; i < fps / 2; i++) tick({ steer: 1 }, 1 / fps);
+      assert.equal(p.x, 0, 'turning in place should not move the player');
+      assert.equal(p.z, 18);
+      assert.ok(p.angle < Math.PI - 0.8 && p.angle > Math.PI - 1.7, 'turn right in place');
+      const before = p.angle;
+      for (let i = 0; i < fps / 5; i++) tick({ steer: 1, forward: 1 }, 1 / fps);
+      const heading = p.angle;
+      assert.ok(heading < before - 0.2, 'continue turning while moving');
+      for (let i = 0; i < fps / 2; i++) tick({ forward: 1 }, 1 / fps);
+      assert.ok(p.x > 0.9 && Math.abs(p.angle - heading) < 1e-6, 'releasing steer must not undo the turn');
+      results.push([p.x, p.z, p.angle]);
+    }
+    assert.deepEqual(results[0], results[1]);
+    assert.deepEqual(results[1], results[2]);
+  }
+});
+
+test('backing up keeps the same view direction and brakes before changing direction', () => {
+  for (const mounted of [false, true]) {
+    const { p, tick } = setup();
+    p.mounted = mounted;
+    for (let i = 0; i < 70; i++) tick(sprint);
+    const z = p.z;
+    for (let i = 0; i < 6; i++) tick({ forward: -1 });
+    assert.ok(p.z < z, 'cannot reverse instantly');
+    for (let i = 0; i < 110; i++) tick({ forward: -1, sprint: true });
+    assert.equal(p.angle, Math.PI);
+    assert.equal(p.backing, true);
+    assert.ok(p.speed > 0.6 && p.speed < 1.8, 'backing up uses a walk, never a gallop');
+    const back = p.z;
+    tick({ forward: -1 });
+    assert.ok(p.z > back);
+  }
+});
+
 test('mounted steering has inertia, no sideways gallop, and no jump', () => {
   const { p, tick, motion, events } = setup();
   p.mounted = true;
   for (let i = 0; i < 120; i++) tick(sprint);
   const { x, z, angle } = p;
   motion.jump();
-  for (let i = 0; i < 12; i++) tick({ x: 1, z: 0, sprint: true });
+  for (let i = 0; i < 12; i++) tick({ forward: 1, steer: 1, sprint: true });
   assert.ok(Math.abs(p.angle - angle) < 0.36);
   assert.ok(Math.abs(p.x - x) < 0.2 && z - p.z > 0.4);
   assert.equal(p.h, 0);
@@ -178,6 +219,21 @@ test('steep ground blocks manual and routed movement; camera uses the mesh and a
   trail.floor = () => 1;
   trail.obstacles.push({ x: 0.38, z: 16, r: 0.18 });
   assert.ok(trail.boom(0, 2, 18, 0, 0, -1, 4) < 2);
+});
+
+test('a waypoint behind the character starts with a pivot, not a backwards sprint', () => {
+  for (const mounted of [false, true]) {
+    const { p, tick } = setup();
+    p.mounted = mounted;
+    for (let i = 0; i < 360 && p.z < 21.999; i++) {
+      const before = p.angle;
+      tick({ x: 0, z: 22 - p.z, route: true });
+      assert.ok(Math.abs(p.angle - before) < 0.05, 'auto turn snapped');
+      assert.ok(p.pivot <= 1.65, 'pivot animated as a sprint');
+      if (Math.cos(p.angle) < 0) assert.equal(p.z, 18);
+    }
+    assert.ok(Math.abs(p.z - 22) < 0.001, 'route did not finish');
+  }
 });
 
 test('the horse can leave its original hitch and reach the overlook without turning through the sign', () => {

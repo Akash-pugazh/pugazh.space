@@ -13,10 +13,11 @@ function makeMotion(player, trail, ride, cue) {
     buffer = 0;
 
   function stop() {
-    credit = buffer = player.bank = 0;
+    credit = buffer = player.bank = player.pivot = 0;
     // Clear input on pause, but don't kill the momentum of a jump in flight.
     if (!player.h && !player.v) {
       vx = vz = crossing = player.speed = 0;
+      player.backing = false;
       jump.stage = 'ground';
     }
   }
@@ -120,68 +121,85 @@ function makeMotion(player, trail, ride, cue) {
     }
   }
 
-  function step({ x, z, sprint, route, pace = 1 }) {
-    const mounted = player.mounted,
-      air = jump.stage === 'air';
-    const startX = player.x,
-      startZ = player.z,
-      floor = trail.floor(startX, startZ);
-    const len = hypot(x, z),
-      running = hypot(vx, vz);
-    let ux = len ? x / len : 0,
-      uz = len ? z / len : 0;
-    const grade = len && !air ? (trail.floor(startX + ux * 0.32, startZ + uz * 0.32) - floor) / 0.32 : 0;
-    const grip = trail.pathDistance(startX, startZ) < 1.22 ? 1 : 0.88;
-    let walkSpeed = mounted ? 4.4 : 1.7;
-    if (route) walkSpeed = mounted ? 6.6 : 2.65;
-    if (sprint) walkSpeed = mounted ? 8.2 : 4.8;
-    let target = len ? (walkSpeed * pace * (1 - 0.18 * clamp(grade, 0, 1))) / hypot(1, grade) : 0;
-    // In flight, let steering change momentum before the body follows it.
-    const heading = air && running > 0.5 ? atan2(vx, vz) : atan2(ux, uz);
-    const error = len ? heading - player.angle : 0;
-    const turn = atan2(sin(error), cos(error));
-    let bank = 0;
-    if (mounted) {
-      const rate = 4.8 / (1 + 0.24 * running);
-      const delta = clamp(turn, -rate * dt, rate * dt);
-      const angle = player.angle + delta;
-      if (ride.fits(startX, startZ, angle)) player.angle = angle;
-      else if (route) return { x: startX, z: startZ };
-      bank = (-delta / dt) * running * 0.009;
-      if (!route) {
-        target *= max(0, cos(turn));
-        ux = sin(player.angle);
-        uz = cos(player.angle);
-      } else if (abs(turn) > rate * dt + 0.001) {
-        // Pivot at an automatic waypoint; never cut a corner through scenery.
-        target = 0;
-      }
-    } else if (len) player.angle += turn * (1 - Math.exp(-dt * (air ? 2.5 : 16)));
+  // Keyboard and stick steer the body, never the lagging camera. Only a
+  // chart or point-and-walk route supplies a target in world coordinates.
+  function turnBody(input, running, air) {
+    const { mounted, angle, x, z } = player;
+    let delta,
+      pivot = false;
+    if (input.route) {
+      const heading = air && running > 0.5 ? atan2(vx, vz) : atan2(input.x, input.z);
+      const error = atan2(sin(heading - angle), cos(heading - angle));
+      const limit = (4.8 * dt) / (1 + (mounted ? 0.24 : 0.06) * running);
+      const requested = air ? error * (1 - Math.exp(-dt * 2.5)) : error;
+      delta = clamp(requested, -limit, limit);
+      pivot = abs(error) > (mounted ? limit + 0.001 : 0.35);
+    } else {
+      const rate = mounted ? 2.25 / (1 + 0.13 * running) : 2.7 / (1 + 0.053 * running);
+      delta = -(input.steer || 0) * (air ? 0.72 : rate) * dt;
+    }
+    if (mounted && delta && !ride.fits(x, z, angle + delta)) {
+      if (input.route) return 'blocked';
+      delta = 0;
+    }
+    player.angle += delta;
+    const bank = mounted ? (-delta / dt) * running * 0.009 : 0;
     player.bank += (bank - player.bank) * (1 - Math.exp(-dt * 8));
+    // Keep the boots/hooves stepping during a pivot without inventing travel.
+    player.pivot = air ? 0 : min(1.5, abs(delta / dt) * (mounted ? 0.46 : 0.29));
+    return pivot ? 'pivot' : 'move';
+  }
 
+  function step(input) {
+    const { route, sprint, forward = 0 } = input;
+    const { x, z, mounted } = player;
+    const air = jump.stage === 'air';
+    const floor = trail.floor(x, z),
+      running = hypot(vx, vz);
+    const turn = turnBody(input, running, air);
+    if (turn === 'blocked') return { x, z };
+
+    const len = route ? hypot(input.x, input.z) : abs(forward);
+    const ux = route && len ? input.x / len : sin(player.angle);
+    const uz = route && len ? input.z / len : cos(player.angle);
+    const direction = forward < 0 ? -1 : 1;
+    const grade =
+      len && !air ? (trail.floor(x + ux * 0.32 * direction, z + uz * 0.32 * direction) - floor) / 0.32 : 0;
+    const grip = trail.pathDistance(x, z) < 1.22 ? 1 : 0.88;
+    let speed = mounted ? 4.4 : 1.7;
+    if (route) speed = mounted ? 6.6 : 2.65;
+    if (sprint) speed = mounted ? 8.2 : 4.8;
+    if (forward < 0) speed = mounted ? 1.45 : 1.12;
+    const pace = route ? 1 : forward;
+    const target = (speed * pace * (1 - 0.18 * clamp(grade, 0, 1))) / hypot(1, grade);
     const brake = (mounted ? 9 : 22) * grip;
     if (route && !air) {
-      // Brake into each waypoint. The route is already collision-checked.
-      target = min(target, sqrt(2 * brake * len));
-      const speed = min(len / dt, target, running + (mounted ? 7 : 16) * dt);
-      vx = ux * speed;
-      vz = uz * speed;
+      // Brake into each waypoint and turn before starting the next leg.
+      const travel =
+        turn === 'pivot'
+          ? 0
+          : min(len / dt, target, sqrt(2 * brake * len), running + (mounted ? 7 : 16) * dt);
+      vx = ux * travel;
+      vz = uz * travel;
     } else if (mounted) {
-      const speed = running + clamp(target - running, -brake * dt, 7 * grip * dt);
-      vx = ux * speed;
-      vz = uz * speed;
+      const along = vx * ux + vz * uz;
+      const accel = abs(target) < abs(along) || target * along < 0 ? brake : 7 * grip;
+      const travel = along + clamp(target - along, -accel * dt, accel * dt);
+      vx = ux * travel;
+      vz = uz * travel;
     } else if (!air || (len && !crossing)) {
       const dx = ux * target - vx,
         dz = uz * target - vz;
-      const groundAccel = target < running ? brake : 18 * grip;
+      const groundAccel = abs(target) < running ? brake : 18 * grip;
       const accel = air ? 2.35 : groundAccel;
       const f = min(1, (accel * dt) / max(hypot(dx, dz), 1e-8));
       vx += dx * f;
       vz += dz * f;
     }
     const blocked = (vx || vz) && move(vx * dt, vz * dt, route);
-    vx = (player.x - startX) / dt;
-    vz = (player.z - startZ) / dt;
+    vx = (player.x - x) / dt;
+    vz = (player.z - z) / dt;
+    player.backing = !route && vx * ux + vz * uz < -0.01;
     const rise = trail.floor(player.x, player.z) - floor;
     player.speed = hypot(vx, vz, air ? 0 : rise / dt);
     vertical(rise);

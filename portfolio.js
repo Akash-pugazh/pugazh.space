@@ -198,7 +198,9 @@
     row('Build a display frame', '16 × 8 editor, I²C bytes and ESP-IDF code', 'chip', 'show', 'bench');
   function controls() {
     const actions = [
-      ['WASD / ↑←↓→', 'Move'],
+      ['W / ↑', 'Move forward'],
+      ['S / ↓', 'Back up'],
+      ['A D / ← →', 'Turn left or right'],
       ['Shift', 'Run or gallop'],
       ['Space', 'Jump'],
       ['F', 'Mount or dismount'],
@@ -208,14 +210,14 @@
       ['P', 'Projects'],
       ['Q', 'Puzzles'],
       ['Esc', 'Field guide'],
-      ['V', 'Change camera'],
+      ['V', 'Cinematic views'],
       ['R', 'Recenter camera'],
       ['Drag', 'Look around'],
       ['Scroll', 'Zoom'],
       ['Click', 'Travel to point'],
     ];
     const touch = [
-      ['Drag left side', 'Move'],
+      ['Drag left side', 'Move and turn'],
       ['Drag right side', 'Look around'],
       ['Hold right side', 'Whistle for horse'],
       ['Tap horse', 'Mount or dismount'],
@@ -275,7 +277,7 @@
         return [
           'CHENNAI, INDIA',
           'Aakash Pugazh',
-          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in Adobe Premiere Pro.</p>${row('Firmware experience', '', 'radio', 'show', 'experience')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
+          `<p>I write C firmware for ESP32 devices. I like getting a prototype onto a real board early, so I can see what happens when the connection drops or the flash fills up.</p><p>Away from the bench, I tinker with keyboards and edit videos in DaVinci Resolve.</p>${row('Firmware experience', '', 'radio', 'show', 'experience')}${nav('lab')}${nav('mail')}${link('2026 portfolio', '2026/', 'archive')}`,
         ];
       case 'experience':
         return [

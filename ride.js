@@ -74,7 +74,8 @@ function makeRide(player, trail, available = true) {
   }
   function reset() {
     player.mounted = false;
-    horse.bank = 0;
+    horse.bank = horse.pivot = 0;
+    horse.backing = false;
     path = [];
     // Keep the horse in sight at the shoulder of the downhill track.
     for (const [x, z] of [
@@ -125,7 +126,8 @@ function makeRide(player, trail, available = true) {
       const spot = beside(player, player)[0];
       if (!spot) return 'blocked';
       Object.assign(player, spot, { speed: 0, mounted: false });
-      horse.speed = horse.bank = 0;
+      horse.speed = horse.bank = horse.pivot = 0;
+      horse.backing = false;
       return 'dismounted';
     }
     if (!close()) {
@@ -138,8 +140,8 @@ function makeRide(player, trail, available = true) {
   }
   function step(dt) {
     if (player.mounted) {
-      const { x, z, angle, speed, bank } = player;
-      Object.assign(horse, { x, z, angle, speed, bank });
+      const { x, z, angle, speed, bank, pivot, backing } = player;
+      Object.assign(horse, { x, z, angle, speed, bank, pivot, backing });
       return;
     }
     const previousSpeed = horse.speed;

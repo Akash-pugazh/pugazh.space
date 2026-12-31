@@ -70,8 +70,8 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
       assert.equal(await nav.locator('button').count(), 1);
       await guide('about');
       const bio = await page.locator('#inside').innerText();
-      assert.match(bio, /edit videos in Adobe Premiere Pro\./);
-      assert.doesNotMatch(bio, /DaVinci Resolve/i);
+      assert.match(bio, /edit videos in DaVinci Resolve\./);
+      assert.doesNotMatch(bio, /Premiere/i);
       assert.equal(await page.locator('dialog a[href="2026/"]').count(), 1);
       await page.keyboard.press('Escape');
       await guide('projects');
@@ -206,6 +206,23 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         }
         await page.waitForFunction((initial) => window.walker.player.z < initial - 0.3, start);
         await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.evaluate(() => window.walker.reset());
+        for (const [type, x] of [
+          ['touchStart', 65],
+          ['touchMove', 125],
+        ]) {
+          await client.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: 604 }] });
+        }
+        await page.waitForFunction(() => window.walker.player.angle < Math.PI - 0.4, null, { timeout: 2000 });
+        await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await page.waitForFunction(
+          () => Math.cos(window.walker.player.angle - Math.PI - window.bayView.yaw) > 0.999,
+        );
+        assert.ok(
+          await page.evaluate(() => Math.hypot(window.walker.player.x, window.walker.player.z - 18) < 0.01),
+          'touch turn should not walk sideways',
+        );
+        await page.evaluate(() => window.walker.reset());
         await page.keyboard.press('q');
         await page.getByRole('heading', { name: 'Engineering puzzles' }).waitFor({ timeout: 2000 });
         await page.keyboard.press('Escape');
@@ -246,13 +263,7 @@ const origin = process.env.URL || 'http://127.0.0.1:8247/';
         });
         assert.ok(jump < 0.1, `recenter changed height by ${jump}`);
         await page.keyboard.press('Escape');
-        await page.keyboard.down('d');
-        await page.waitForFunction(() => window.bayView.yaw < -1.1, null, { timeout: 3000 });
-        await page.keyboard.up('d');
-        assert.ok(
-          await page.evaluate(() => Math.abs(window.walker.player.z - 18) < 0.1),
-          'following must not curve held movement',
-        );
+        await require('./camera.cjs')(page);
         await page.evaluate(() => window.walker.reset());
         await page.keyboard.down('Shift');
         await page.keyboard.down('w');
